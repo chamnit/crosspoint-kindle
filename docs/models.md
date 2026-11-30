@@ -62,6 +62,10 @@ Image sizes follow the firmware's rules (natural pixel size unless the book's
 CSS says otherwise), so on the larger page low-resolution images a book
 stretches to full width look large and others look small; this is expected.
 
+Rotation: native fb rotation 3 when upright, 1 when upside down. Started
+upside down, the display turns CrossPoint's image but the touch panel does
+not, so `touchQuirks` flips both touch axes at rota 1 on MediaTek (v0.2.1).
+
 Confirmed on the device since: light, sleep and wake (power button and
 cover; 1 = closed, as on the PW3), Wi-Fi, battery level. Not done: the pen
 as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
