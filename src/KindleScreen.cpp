@@ -349,6 +349,18 @@ void touchQuirks(bool& swapAxes, bool& mirrorX, bool& mirrorY) {
   swapAxes = state.touch_swap_axes;
   mirrorX = state.touch_mirror_x;
   mirrorY = state.touch_mirror_y;
+  // Kindle: a Kindle with a tilt sensor can be upside down when CrossPoint
+  // starts. The display controller then turns everything we draw by 180
+  // degrees (so it reads right), but the touch panel does not turn: flip
+  // both touch axes to match. Upright is native rotation 3 on the MediaTek
+  // Kindles (Scribe probe), so upside down is 1. FBInk's canonical-rotation
+  // helper is Kobo-only, and the i.MX Kindles tested here cannot rotate, so
+  // only MediaTek is handled.
+  if (state.is_mtk && state.current_rota == 1) {
+    mirrorX = !mirrorX;
+    mirrorY = !mirrorY;
+    std::fprintf(stderr, "[kindle] screen is upside down (rota=1): touch flipped to match\n");
+  }
 }
 
 }  // namespace kindle_screen

@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.2.1 (2026-11-30)
+
+Fixes from the first Paperwhite 2 report and Scribe testing.
+
+- Library scriptlet launch runs in the foreground, as KOReader does: the
+  scriptlet runner stays the active Kindle app until CrossPoint exits. Fixes
+  "Application Error" after exiting on the Paperwhite 2, where the runner's
+  switch back to the Library overlapped the framework pause. KUAL is
+  unchanged.
+- First run after this update: CrossPoint's front light starts from the
+  Kindle's own level instead of off. CrossPoint keeps its own light setting
+  after that (tap the top centre to toggle).
+- Scribe started while upside down: taps landed in the opposite spot. The
+  display turns what CrossPoint draws by 180 degrees, the touch panel does
+  not; touch is now flipped to match (MediaTek Kindles, native rotation 1).
+
 ## v0.2.0 (2026-11-23)
 
 More Kindles, more fonts, and no KUAL needed on newer firmware. Tested on a

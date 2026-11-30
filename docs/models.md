@@ -35,6 +35,13 @@ SoC, kernel and PMIC (MAX77696) as the PW3; the reporter gives
 Default zoom works out to 100% (212 ppi is close to CrossPoint's design).
 Not yet known: touch device, cover sensor, memory headroom (256 MB RAM).
 
+v0.2.0 on the PW2 (second report): the app works. Launched from a Library
+scriptlet, exiting showed "Application Error" (not from KUAL): the scriptlet
+runner closed at once because the launcher detached, so the Kindle's switch
+back to the Library overlapped the cvm pause. Fixed by running scriptlet
+launches in the foreground. The light was off while CrossPoint ran: its own
+light setting starts off; now the first run starts from the Kindle's level.
+
 ## Scribe: changes made for it
 
 - Panel size from FBInk at startup (`KindleScreen` `panelSize`); the
@@ -54,6 +61,10 @@ Not yet known: touch device, cover sensor, memory headroom (256 MB RAM).
 Image sizes follow the firmware's rules (natural pixel size unless the book's
 CSS says otherwise), so on the larger page low-resolution images a book
 stretches to full width look large and others look small; this is expected.
+
+Rotation: native fb rotation 3 when upright, 1 when upside down. Started
+upside down, the display turns CrossPoint's image but the touch panel does
+not, so `touchQuirks` flips both touch axes at rota 1 on MediaTek (v0.2.1).
 
 Confirmed on the device since: light, sleep and wake (power button and
 cover; 1 = closed, as on the PW3), Wi-Fi, battery level. Not done: the pen
