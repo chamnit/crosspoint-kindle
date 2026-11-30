@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.2.1 (2026-11-30)
+
+Fixes from the first Paperwhite 2 report.
 
 - Library scriptlet launch runs in the foreground, as KOReader does: the
   scriptlet runner stays the active Kindle app until CrossPoint exits. Fixes

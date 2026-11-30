@@ -18,7 +18,7 @@ mouse and keyboard with the Kindle's e-ink screen, touchscreen, power button
 and cover sensor. Then it cross-compiles everything into one static ARM
 binary, the same for every supported Kindle.
 
-**Current version: v0.2.0.** See also [Known limitations](#known-limitations).
+**Current version: v0.2.1.** See also [Known limitations](#known-limitations).
 
 ## Test status
 
