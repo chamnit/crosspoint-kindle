@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Library scriptlet launch runs in the foreground, as KOReader does: the
+  scriptlet runner stays the active Kindle app until CrossPoint exits. Fixes
+  "Application Error" after exiting on the Paperwhite 2, where the runner's
+  switch back to the Library overlapped the framework pause. KUAL is
+  unchanged.
+- First run after this update: CrossPoint's front light starts from the
+  Kindle's own level instead of off. CrossPoint keeps its own light setting
+  after that (tap the top centre to toggle).
+
 ## v0.2.0 (2026-11-23)
 
 More Kindles, more fonts, and no KUAL needed on newer firmware. Tested on a

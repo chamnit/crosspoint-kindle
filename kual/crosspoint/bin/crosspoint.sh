@@ -14,7 +14,7 @@
 # Leave CrossPoint: Home > "Exit CrossPoint..." (it asks first).
 #
 # Options: --show-log prints the end of the last log on screen; --verbose
-# logs every touch.
+# logs every touch; --foreground (Library scriptlets) runs without detaching.
 
 EXT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DATA_DIR="${CPK_DATA_DIR:-/mnt/us/crosspoint}"
@@ -37,12 +37,21 @@ if [ "$1" = "--show-log" ]; then
 fi
 
 # KUAL waits for its child; re-run ourselves detached so the menu can close.
-if [ "$1" != "--child" ]; then
+# A Library scriptlet passes --foreground instead: its runner (sh_integration)
+# is a Kindle app that closes as soon as the script returns, and the Kindle
+# then switches back to the Library. Detached, that switch overlapped the
+# cvm pause below, and on resume the framework reported "Application Error"
+# (Paperwhite 2). In the foreground the runner stays the active app until
+# CrossPoint exits, as with KOReader.
+if [ "$1" = "--foreground" ]; then
+    shift
+elif [ "$1" != "--child" ]; then
     mkdir -p "$DATA_DIR"
     nohup "$0" --child "$@" >/dev/null 2>&1 &
     exit 0
+else
+    shift
 fi
-shift
 
 mkdir -p "$DATA_DIR"
 [ -f "$LOG" ] && mv -f "$LOG" "$LOG.old"
@@ -149,6 +158,9 @@ iptables -I INPUT -p udp --dport 8134 -j ACCEPT 2>/dev/null
 
 cd "$DATA_DIR" || exit 1
 
+# The Kindle's light level (0..24) before CrossPoint, for CrossPoint's first
+# run (KindleSettings.cpp .kindle-light-1).
+export CPK_KINDLE_LIGHT="$OLD_LIGHT"
 "$BIN" &
 APP_PID=$!
 echo "started CrossPoint ($APP_PID)"
