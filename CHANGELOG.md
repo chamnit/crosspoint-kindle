@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 (2026-12-02)
+
+CrossPoint 2.1 (release candidate) underneath, and a tidier Library.
 
 - CrossPoint firmware updated to release **2.1.0rc** (was development
   commit `6e7caa2`, between 2.0.0 and 2.1.0rc). New from upstream: books'
