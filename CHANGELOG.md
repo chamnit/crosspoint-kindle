@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.3.0 (2026-12-02)
+
+CrossPoint 2.1 (release candidate) underneath, and a tidier Library.
+
+- CrossPoint firmware updated to release **2.1.0rc** (was development
+  commit `6e7caa2`, between 2.0.0 and 2.1.0rc). New from upstream: books'
+  embedded fonts, a custom UI font setting, wrapped Library titles, Indic
+  scripts, reading sync and bookmark sync, and many fixes.
+- Port changes for it: the Home-gesture patch follows an upstream change;
+  stubs for new HAL calls (`readBatteryPercentage`, the OnePage board);
+  `FetchOrigin.h` from the SDK; SHA-256 is now real (OpenSSL) instead of the
+  simulator's placeholder, since bookmark ids are derived from it.
+- Library icons are book-shaped covers (2:3) with a larger logo and the
+  name, so they sit well among book covers.
+- The probe scriptlet moved from the zip's `documents/` to `extras/`: it is
+  a diagnostic for device reports, not needed to read. KUAL keeps "Probe
+  this Kindle". In the Library it is now "Device Probe", with a white-on-black
+  magnifying-glass cover, so it is not mistaken for the reader.
+
 ## v0.2.1 (2026-11-30)
 
 Fixes from the first Paperwhite 2 report and Scribe testing.

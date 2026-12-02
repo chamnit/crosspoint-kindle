@@ -164,8 +164,8 @@ SOURCE_PATCHES = {
     "src/activities/ActivityManager.cpp": [
         ('#include "ActivityManager.h"\n',
          '#include "ActivityManager.h"\n\nvoid kindleSetActivity(const char* name, bool reader);  // Kindle HAL\n'),
-        ("  if (currentActivity) {\n    if (!currentActivity->isHomeActivity() && mappedInput.wasHomeGesture()) {",
-         "  if (currentActivity) {\n    kindleSetActivity(currentActivity->name.c_str(), isReaderActivity());\n"
+        ("  if (currentActivity && pendingAction == PendingAction::None) {\n    if (!currentActivity->isHomeActivity() && mappedInput.wasHomeGesture()) {",
+         "  if (currentActivity && pendingAction == PendingAction::None) {\n    kindleSetActivity(currentActivity->name.c_str(), isReaderActivity());\n"
          "    if (!currentActivity->isHomeActivity() && mappedInput.wasHomeGesture()) {"),
         ("    if (mappedInput.hasTouch() && (currentActivity->name == \"Home\" || currentActivity->name == \"FileBrowser\" ||\n"
          "                                   currentActivity->name == \"Settings\" || currentActivity->name == \"SettingsList\" ||\n"
@@ -417,6 +417,11 @@ def main():
     extra_incs = [
         fw / "freeink-sdk/libs/network/BleKeyboardHost/include",
         fw / "freeink-sdk/libs/book/ContentProtection/include",
+        # FetchOrigin.h (header-only, used by Opds since firmware 2.1.0rc). Only
+        # the headers: SecureNet's source needs the ESP32 TLS stack, and this
+        # repository's src/ has its own ResumableFetch.h/SecureHttpClient.h,
+        # which come first in the include order.
+        fw / "freeink-sdk/libs/network/SecureNet/include",
         fw / "freeink-sdk/libs/font/FreeInkFont/third_party/stb",
         fw / "freeink-sdk/libs/font/FreeInkFont/third_party/freetype/include",
         sysroot / "include",

@@ -14,7 +14,8 @@ commit): the simulator's host HAL compiles the firmware as a Linux program;
 this fork replaces SDL with the Kindle framebuffer (FBInk), evdev input and
 sysfs, and cross-compiles one static ARM binary. Changes in the simulator's
 own files are marked `Kindle:`; new files are `src/Kindle*`, `kual/`,
-`scriptlets/`, `tools/`. Firmware revision: `6e7caa2`.
+`scriptlets/`, `tools/`. Firmware: release `2.1.0rc` (`d227038`; was
+`6e7caa2` up to v0.2.1). Track upstream *releases* only, not development code.
 
 ## Build and test
 
@@ -57,8 +58,9 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 
 - Deploy: copy `build/pkg/extensions/crosspoint` to `/mnt/us/extensions/`
   (USB drive `extensions/`). Modern jailbreaks (hdnext, 5.16.3+) have no KUAL:
-  also copy `build/pkg/documents/*.sh` to `/mnt/us/documents/`; these
-  scriptlets (`scriptlets/`) find the app in `extensions/crosspoint` or a
+  also copy `build/pkg/documents/*.sh` to `/mnt/us/documents/` (the probe
+  scriptlet is in `build/pkg/extras/`, copied there only for a device
+  report); these scriptlets (`scriptlets/`) find the app in `extensions/crosspoint` or a
   future KPM install (`/mnt/us/kmc/kpm/packages/crosspoint`). Their
   `# Icon: icons/x.png` line is replaced by the PNG as a data: URI when
   packaging (`scriptlets/icons/`, drawn by `tools/make_icons.js`).
