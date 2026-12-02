@@ -43,9 +43,12 @@ CrossPoint, a checklist of what worked, and these two files from the
 1. **`crosspoint.log`**: written each time CrossPoint runs. Run one session
    first: open a book, turn a few pages, try the light, sleep and the cover,
    then Home → Exit CrossPoint….
-2. **`probe.txt`**: run **CrossPoint Probe** from the Library (or **Probe
-   this Kindle** in KUAL). It only reads facts about the device and changes
-   nothing. It keeps only the model part of the serial number.
+2. **`probe.txt`**: in KUAL, **CrossPoint Reader → Probe this Kindle**.
+   Without KUAL, copy `CrossPoint Probe.sh` from the zip's `extras` folder
+   into the Kindle's `documents` folder and tap **CrossPoint Probe** in the
+   Library (delete it again afterwards if you like). It only reads facts
+   about the device and changes nothing. It keeps only the model part of the
+   serial number.
 
 Photos of anything that looks wrong help too. If CrossPoint gets stuck, hold
 the power button for about 40 seconds to restart the Kindle.
@@ -122,9 +125,9 @@ jailbreaks, as on the tested Paperwhite 3) or from a scriptlet in the Library
 2. Connect the Kindle over USB. Copy the zip's `extensions/crosspoint` folder
    into the Kindle's `extensions` folder (create `extensions` if it is not
    there). You should end up with `extensions/crosspoint/bin/crosspoint`.
-3. Without KUAL: also copy the two files in the zip's `documents` folder
-   (`CrossPoint Reader.sh`, `CrossPoint Probe.sh`) into the Kindle's
-   `documents` folder. They show up in the Library like books.
+3. Without KUAL: also copy `CrossPoint Reader.sh` from the zip's
+   `documents` folder into the Kindle's `documents` folder. It shows up in
+   the Library like a book.
 4. Optional: copy the zip's `fonts` folder to the top of the Kindle drive for
    six extra reading fonts (see [Fonts](#fonts)).
 5. Copy books anywhere on the Kindle, for example into `Books` or
@@ -132,9 +135,9 @@ jailbreaks, as on the tested Paperwhite 3) or from a scriptlet in the Library
 6. Eject. Start CrossPoint: with KUAL, **CrossPoint Reader → Start
    CrossPoint**; without it, tap **CrossPoint Reader** in the Library.
 
-On a model not listed as working, it may still run; if it does not, run
-**CrossPoint Probe** (or the KUAL item "Probe this Kindle"): it saves a
-read-only report to `crosspoint/probe.txt`. Attach it, with
+On a model not listed as working, it may still run; if it does not, run the
+probe (see [Reporting a test](#reporting-a-test)): it saves a read-only
+report to `crosspoint/probe.txt`. Attach it, with
 `crosspoint/crosspoint.log`, to a
 [device report](../../issues/new?template=device-report.yml).
 

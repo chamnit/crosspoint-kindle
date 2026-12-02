@@ -31,9 +31,15 @@ mkdir -p "$STAGE/extensions" "$STAGE/documents"  # fonts/ below
 cp -R "$REPO/kual/crosspoint" "$STAGE/extensions/"
 # Library entries for jailbreaks without KUAL. Their "# Icon: icons/x.png"
 # line becomes the PNG itself (a data: URI), so the icon shows wherever the
-# app is installed.
+# app is installed. Only the reader goes in documents/; the probe (a
+# diagnostic for device reports) waits in extras/ until someone needs it.
+mkdir -p "$STAGE/extras"
 for f in "$REPO/scriptlets/"*.sh; do
-    python3 - "$f" "$STAGE/documents/$(basename "$f")" "$REPO/scriptlets" <<'PY'
+    case "$(basename "$f")" in
+        "CrossPoint Reader.sh") dest="$STAGE/documents" ;;
+        *) dest="$STAGE/extras" ;;
+    esac
+    python3 - "$f" "$dest/$(basename "$f")" "$REPO/scriptlets" <<'PY'
 import base64, os, re, sys
 src, dst, base = sys.argv[1:4]
 def embed(m):
@@ -80,7 +86,7 @@ rm -f "$OUT"
 (cd "$STAGE" && python3 -c "
 import os, sys, zipfile
 with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED) as z:
-    for top in ('documents', 'extensions', 'fonts'):
+    for top in ('documents', 'extensions', 'extras', 'fonts'):
         for root, dirs, files in os.walk(top):
             dirs.sort()
             for f in sorted(files):

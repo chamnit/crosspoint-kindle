@@ -10,6 +10,11 @@
   stubs for new HAL calls (`readBatteryPercentage`, the OnePage board);
   `FetchOrigin.h` from the SDK; SHA-256 is now real (OpenSSL) instead of the
   simulator's placeholder, since bookmark ids are derived from it.
+- Library icons are book-shaped covers (2:3) with a larger logo and the
+  name, so they sit well among book covers.
+- The probe scriptlet moved from the zip's `documents/` to `extras/`: it is
+  a diagnostic for device reports, not needed to read. KUAL keeps "Probe
+  this Kindle".
 
 ## v0.2.1 (2026-11-30)
 
