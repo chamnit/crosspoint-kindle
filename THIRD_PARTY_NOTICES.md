@@ -36,7 +36,7 @@ that source.
 | --- | --- | --- | --- |
 | This port (Kindle HAL, launcher, build tools) | release tag | MIT | this repository |
 | [crosspoint-simulator](https://github.com/crosspoint-reader/crosspoint-simulator) (base of this repository) | `84c3421` | MIT, © Julia Nguyen | this repository |
-| [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) firmware and FreeInk SDK | [`6e7caa2`](https://github.com/crosspoint-reader/crosspoint-reader/tree/6e7caa222819fe20597439f885cb3c4f6bb78567) (SDK submodule `634a3f8`) | MIT, © CrossPoint Reader organization, plus the third-party code, fonts and data listed in its `licenses/` folder | upstream |
+| [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) firmware and FreeInk SDK | release [`2.1.0rc`](https://github.com/crosspoint-reader/crosspoint-reader/tree/d22703897a3af489b542b6a875cc132db15f7386) (`d227038`; SDK submodule `de19f15`) | MIT, © CrossPoint Reader organization, plus the third-party code, fonts and data listed in its `licenses/` folder | upstream |
 | [FBInk](https://github.com/NiLuJe/FBInk) (`fbink.c`, `cutef8`; built with `FBINK_MINIMAL`) | [`ded92fa`](https://github.com/NiLuJe/FBInk/tree/ded92fa510c957e0157c92ae83bd5c51af710c05) | GPL-3.0-or-later, © NiLuJe. `cutef8/utf8.c` is public domain (Jeff Bezanson); `cutef8/dfa.c` is MIT (Björn Höhrmann) | upstream |
 | [OpenSSL](https://github.com/openssl/openssl) (libcrypto, libssl) | [`openssl-3.0.15`](https://github.com/openssl/openssl/tree/openssl-3.0.15) | Apache-2.0 | upstream |
 | [ArduinoJson](https://github.com/bblanchon/ArduinoJson) | [`v7.4.2`](https://github.com/bblanchon/ArduinoJson/tree/v7.4.2) | MIT, © Benoit Blanchon | upstream |

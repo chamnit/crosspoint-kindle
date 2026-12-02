@@ -28,7 +28,7 @@ void HalPowerManager::setPowerSaving(bool enable) {}
 // every redraw). PW3 is a "wario" board; PW2/PW3 also expose their MAX77696
 // PMIC as max77696-battery; the Scribe (MediaTek) uses bd71827_bat; the other
 // paths cover other models.
-uint16_t HalPowerManager::getBatteryPercentage() const {
+bool HalPowerManager::readBatteryPercentage(uint16_t &percent) const {
   static const char *const kPaths[] = {
       "/sys/devices/system/wario_battery/wario_battery0/battery_capacity",
       "/sys/devices/system/yoshi_battery/yoshi_battery0/battery_capacity",
@@ -38,13 +38,6 @@ uint16_t HalPowerManager::getBatteryPercentage() const {
       "/sys/class/power_supply/max77696-battery/capacity",  // PW2/PW3 PMIC
       "/sys/class/power_supply/max77796-battery/capacity",
   };
-  static uint16_t cached = 100;
-  static unsigned long lastRead = 0;
-  static bool haveRead = false;
-  if (haveRead && millis() - lastRead < 30000)
-    return cached;
-  haveRead = true;
-  lastRead = millis();
   for (const char *path : kPaths) {
     if (FILE *f = std::fopen(path, "r")) {
       int value = -1;
@@ -52,11 +45,25 @@ uint16_t HalPowerManager::getBatteryPercentage() const {
       const int n = std::fscanf(f, "%d", &value);
       std::fclose(f);
       if (n == 1 && value >= 0 && value <= 100) {
-        cached = static_cast<uint16_t>(value);
-        break;
+        percent = static_cast<uint16_t>(value);
+        return true;
       }
     }
   }
+  return false;
+}
+
+uint16_t HalPowerManager::getBatteryPercentage() const {
+  static uint16_t cached = 100;
+  static unsigned long lastRead = 0;
+  static bool haveRead = false;
+  if (haveRead && millis() - lastRead < 30000)
+    return cached;
+  haveRead = true;
+  lastRead = millis();
+  uint16_t value = 0;
+  if (readBatteryPercentage(value))
+    cached = value;
   return cached;
 }
 

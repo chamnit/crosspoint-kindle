@@ -14,7 +14,8 @@ commit): the simulator's host HAL compiles the firmware as a Linux program;
 this fork replaces SDL with the Kindle framebuffer (FBInk), evdev input and
 sysfs, and cross-compiles one static ARM binary. Changes in the simulator's
 own files are marked `Kindle:`; new files are `src/Kindle*`, `kual/`,
-`scriptlets/`, `tools/`. Firmware revision: `6e7caa2`.
+`scriptlets/`, `tools/`. Firmware: release `2.1.0rc` (`d227038`; was
+`6e7caa2` up to v0.2.1). Track upstream *releases* only, not development code.
 
 ## Build and test
 

@@ -100,13 +100,15 @@ echo "== Firmware"
 # The revision this port was built and tested against. tools/build.py patches
 # a few firmware files by exact text match (SOURCE_PATCHES), so other
 # revisions may need those patches updated.
-FIRMWARE_REV=6e7caa222819fe20597439f885cb3c4f6bb78567
+FIRMWARE_REV=d22703897a3af489b542b6a875cc132db15f7386  # release 2.1.0rc
 if [ ! -d "$WORK/crosspoint-reader" ]; then
     git clone https://github.com/crosspoint-reader/crosspoint-reader "$WORK/crosspoint-reader"
     git -C "$WORK/crosspoint-reader" checkout -q "$FIRMWARE_REV"
     git -C "$WORK/crosspoint-reader" submodule update --init --recursive -q
 elif [ "$(git -C "$WORK/crosspoint-reader" rev-parse HEAD 2>/dev/null)" != "$FIRMWARE_REV" ]; then
-    echo "note: $WORK/crosspoint-reader is not at the tested revision $FIRMWARE_REV"
+    echo "note: $WORK/crosspoint-reader is not at the tested revision $FIRMWARE_REV; to switch:"
+    echo "  git -C $WORK/crosspoint-reader fetch --tags origin && git -C $WORK/crosspoint-reader checkout $FIRMWARE_REV"
+    echo "  git -C $WORK/crosspoint-reader submodule update --init --recursive"
 fi
 python3 -m pip install --user --quiet -r "$WORK/crosspoint-reader/requirements.txt" 2>/dev/null ||
     python3 -m pip install --break-system-packages --quiet -r "$WORK/crosspoint-reader/requirements.txt"

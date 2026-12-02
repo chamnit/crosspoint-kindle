@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- CrossPoint firmware updated to release **2.1.0rc** (was development
+  commit `6e7caa2`, between 2.0.0 and 2.1.0rc). New from upstream: books'
+  embedded fonts, a custom UI font setting, wrapped Library titles, Indic
+  scripts, reading sync and bookmark sync, and many fixes.
+- Port changes for it: the Home-gesture patch follows an upstream change;
+  stubs for new HAL calls (`readBatteryPercentage`, the OnePage board);
+  `FetchOrigin.h` from the SDK; SHA-256 is now real (OpenSSL) instead of the
+  simulator's placeholder, since bookmark ids are derived from it.
+
 ## v0.2.1 (2026-11-30)
 
 Fixes from the first Paperwhite 2 report and Scribe testing.

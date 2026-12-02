@@ -323,7 +323,7 @@ revision:
 
 | | Revision |
 | --- | --- |
-| CrossPoint Reader firmware | `6e7caa2` (with its `freeink-sdk` submodule) |
+| CrossPoint Reader firmware | release `2.1.0rc` (`d227038`, with its `freeink-sdk` submodule) |
 | FBInk | `ded92fa` (built with `FBINK_MINIMAL`) |
 | OpenSSL | `3.0.15` |
 | ArduinoJson / QRCode / AnimatedGIF | `v7.4.2` / `eafbde4` / `d01888f` |

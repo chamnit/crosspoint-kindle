@@ -203,6 +203,7 @@ enum class Board {
   MetalioEInk4Plus,
   EegoA4,
   Picco,
+  OnePage,  // firmware 2.1.0rc board; never selected on the Kindle (HAL stub rule)
 };
 
 enum class DisplayController {
@@ -460,6 +461,7 @@ inline bool isMetalioEInk4() { return ACTIVE.board == Board::MetalioEInk4; }
 inline bool isMetalioEInk4Plus() { return ACTIVE.board == Board::MetalioEInk4Plus; }
 inline bool isEegoA4() { return ACTIVE.board == Board::EegoA4; }
 inline bool isPicco() { return ACTIVE.board == Board::Picco; }
+inline bool isOnePage() { return ACTIVE.board == Board::OnePage; }
 inline bool hasTouch() {
   return isX4Pro() || isSticky() || isPaperMono() || isMetalioEInk4() || isMetalioEInk4Plus() ||
          isEegoA4() || isPicco();

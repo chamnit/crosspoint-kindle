@@ -57,6 +57,9 @@ public:
 
   // Get battery percentage (range 0-100)
   uint16_t getBatteryPercentage() const;
+  // One fresh reading; false when no battery file can be read (firmware
+  // 2.1.0rc: the sleep Wi-Fi join skips only on a known low level).
+  bool readBatteryPercentage(uint16_t &percent) const;
 
   // RAII helper class to manage power saving locks
   // Usage: create an instance of Lock in a scope to disable power saving, for
