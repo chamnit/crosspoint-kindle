@@ -19,15 +19,24 @@ const cover = (title, extra) => `<html><body style="margin:0;background:#fff">
  <div style="position:absolute;left:0;right:0;top:640px;text-align:center;font-size:78px;font-weight:bold">CrossPoint</div>
  <div style="position:absolute;left:0;right:0;top:745px;text-align:center;font-size:54px">${title}</div>
 </div></body></html>`;
-// Magnifying glass for the probe, with a white halo so it stands off the logo.
-const glass = `<svg style="position:absolute;left:300px;top:340px;width:250px;height:250px" viewBox="0 0 100 100">
- <circle cx="40" cy="40" r="28" fill="#fff" stroke="#fff" stroke-width="22"/><line x1="61" y1="61" x2="92" y2="92" stroke="#fff" stroke-width="26" stroke-linecap="round"/><circle cx="40" cy="40" r="28" fill="#fff" stroke="#000" stroke-width="10"/>
- <line x1="61" y1="61" x2="92" y2="92" stroke="#000" stroke-width="14" stroke-linecap="round"/></svg>`;
+// The probe is a diagnostic, not a reader: it must not look like the app's
+// cover (users tapped it by mistake). White on black, no logo, a large
+// magnifying glass and its own label.
+const probe = `<html><body style="margin:0;background:#000">
+<div style="width:${W}px;height:${H}px;position:relative;background:#000;color:#fff;
+            font-family:'DejaVu Sans',sans-serif">
+ <svg style="position:absolute;left:110px;top:120px;width:380px;height:380px" viewBox="0 0 100 100">
+  <circle cx="40" cy="40" r="27" fill="none" stroke="#fff" stroke-width="9"/>
+  <line x1="60" y1="60" x2="90" y2="90" stroke="#fff" stroke-width="13" stroke-linecap="round"/></svg>
+ <div style="position:absolute;left:0;right:0;top:590px;text-align:center;font-size:84px;font-weight:bold">Device</div>
+ <div style="position:absolute;left:0;right:0;top:690px;text-align:center;font-size:84px;font-weight:bold">Probe</div>
+ <div style="position:absolute;left:0;right:0;top:800px;text-align:center;font-size:40px">diagnostics</div>
+</div></body></html>`;
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-  for (const [name, title, extra] of [['reader', 'Reader', ''], ['probe', 'Probe', glass]]) {
-    await p.setContent(cover(title, extra));
+  for (const [name, html] of [['reader', cover('Reader', '')], ['probe', probe]]) {
+    await p.setContent(html);
     await p.screenshot({ path: process.argv[2] + '/' + name + '.png' });
   }
   await b.close();

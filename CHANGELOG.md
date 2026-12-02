@@ -14,7 +14,8 @@
   name, so they sit well among book covers.
 - The probe scriptlet moved from the zip's `documents/` to `extras/`: it is
   a diagnostic for device reports, not needed to read. KUAL keeps "Probe
-  this Kindle".
+  this Kindle". In the Library it is now "Device Probe", with a white-on-black
+  magnifying-glass cover, so it is not mistaken for the reader.
 
 ## v0.2.1 (2026-11-30)
 

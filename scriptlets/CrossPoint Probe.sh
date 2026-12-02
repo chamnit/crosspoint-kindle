@@ -1,5 +1,5 @@
 #!/bin/sh
-# Name: CrossPoint Probe
+# Name: Device Probe
 # Author: CrossPoint for Kindle
 # Icon: icons/probe.png
 #

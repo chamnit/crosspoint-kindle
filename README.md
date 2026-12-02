@@ -45,7 +45,7 @@ CrossPoint, a checklist of what worked, and these two files from the
    then Home → Exit CrossPoint….
 2. **`probe.txt`**: in KUAL, **CrossPoint Reader → Probe this Kindle**.
    Without KUAL, copy `CrossPoint Probe.sh` from the zip's `extras` folder
-   into the Kindle's `documents` folder and tap **CrossPoint Probe** in the
+   into the Kindle's `documents` folder and tap **Device Probe** in the
    Library (delete it again afterwards if you like). It only reads facts
    about the device and changes nothing. It keeps only the model part of the
    serial number.
