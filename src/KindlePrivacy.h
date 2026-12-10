@@ -11,7 +11,7 @@
 namespace kindle_privacy {
 
 // Replaces personal values in one log line (no trailing newline) with
-// <ip>, <mac>, <network>, <host>, <user>, <redacted> or <id>.
+// <ip>, <mac>, <network>, <host>, <user>, <server>, <redacted> or <id>.
 void scrubLogLine(std::string& line);
 
 // The same for a buffer of whole or partial lines; keeps the newlines.

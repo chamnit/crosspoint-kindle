@@ -40,6 +40,8 @@ const std::vector<Rule>& rules() {
                  "$1<redacted>"});
     v.push_back({std::regex(R"((credentials for user: ).*$)", e), "$1<user>"});
     v.push_back({std::regex(R"((Enrolled as ).*$)", e), "$1<id>"});
+    // OPDS catalog names are typed by the user ("Jane's library").
+    v.push_back({std::regex(R"(((Added|Updated|Removed) server: |Added new OPDS server: ).*$)", e), "$1<server>"});
     return v;
   }();
   return r;
@@ -49,7 +51,7 @@ const std::vector<Rule>& rules() {
 // they skip the regexes.
 bool mayContainPersonalData(const std::string& line) {
   static const char* const kWords[] = {"SSID", "network", "password", "credentials", "Joining", "Join of",
-                                       "Enrolled", "://"};
+                                       "Enrolled", "://", "server: "};
   for (const char* w : kWords)
     if (line.find(w) != std::string::npos) return true;
   if (std::count(line.begin(), line.end(), '.') >= 3) return true;  // an IPv4 address

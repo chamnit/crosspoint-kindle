@@ -47,6 +47,13 @@ int main() {
   expect("[1] [DBG] [HTTP] Fetching: https://jane:s3cret@opds.example.com/catalog?token=abc123&page=2",
          "[1] [DBG] [HTTP] Fetching: https://<user>@opds.example.com/catalog?token=<redacted>&page=2");
   expect("[1] [INF] [LCPDEV] Enrolled as 4f9a-device-77", "[1] [INF] [LCPDEV] Enrolled as <id>");
+  expect("[1] [DBG] [OPS] Added server: Jane's library", "[1] [DBG] [OPS] Added server: <server>");
+  expect("[1] [DBG] [OPS] Removed server: Jane's library", "[1] [DBG] [OPS] Removed server: <server>");
+  expect("[1] [DBG] [WEB] Added new OPDS server: Jane's library", "[1] [DBG] [WEB] Added new OPDS server: <server>");
+  // Sync and catalog log lines that carry no user name stay as they are.
+  expect("[1] [DBG] [KOSync] Create user response: 201", "[1] [DBG] [KOSync] Create user response: 201");
+  expect("[1] [ERR] [OPDS] Server requires login but no credentials are configured",
+         "[1] [ERR] [OPDS] Server requires login but no credentials are configured");
   // Lines without personal data stay exactly as they are.
   const char* const kept[] = {
       "[1] [DBG] [KOSync] Authenticating: https://sync.koreader.rocks/users/auth (heap: 1048576)",

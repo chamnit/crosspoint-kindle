@@ -7,7 +7,9 @@
   firmware's own log lines named Wi-Fi networks, the IP address, the
   router's BSSID, the mDNS host name, the sync user name, and URLs with
   logins or tokens; CrossPoint now leaves those values out before writing a
-  line (`src/KindlePrivacy.cpp`, unit-tested). The probe no longer collects
+  line (`src/KindlePrivacy.cpp`, unit-tested). Includes the sync user name
+  and the names users give their OPDS catalogs; checked end to end with a
+  test sync account. The probe no longer collects
   the host name or program command lines. The device report form says so.
 - Kindle (8th gen) report: its power button is not an input device (only
   powerd sees it), so it did nothing. On such models CrossPoint now lets
