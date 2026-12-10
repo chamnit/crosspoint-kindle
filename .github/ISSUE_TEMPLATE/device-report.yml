@@ -11,6 +11,8 @@ body:
         - **`crosspoint.log`**: written every time CrossPoint runs. Run one session first (open a book, turn a few pages, try sleep and the cover if you have one, then Home → Exit CrossPoint…).
         - **`probe.txt`**: in KUAL, **CrossPoint Reader → Probe this Kindle**. Without KUAL, copy `CrossPoint Probe.sh` from the zip's `extras` folder into the Kindle's `documents` folder and tap **Device Probe** in the Library. It only reads facts about the device (screen, touch, battery, light, cover, sleep) and changes nothing. It keeps only the model part of the serial number and reads no Wi-Fi names or account details.
 
+        **Privacy:** from v0.3.1 on, CrossPoint removes Wi-Fi network names, IP and MAC addresses and host names from both files before you see them. Please still look them over before attaching: this issue is public. Don't post anything else personal here, such as names, email addresses or passwords.
+
         If CrossPoint gets stuck, hold the power button for about 40 seconds to restart the Kindle.
   - type: dropdown
     id: model

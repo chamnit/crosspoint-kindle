@@ -19,9 +19,13 @@
 EXT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DATA_DIR="${CPK_DATA_DIR:-/mnt/us/crosspoint}"
 LOG="$DATA_DIR/crosspoint.log"
+# Logs get attached to public bug reports: strip Wi-Fi names, IP and MAC
+# addresses and host names from them (bin/redact.sh).
+REDACT="$EXT_DIR/bin/redact.sh"
 BIN="$EXT_DIR/bin/crosspoint"
 
 if [ "$1" = "--show-log" ]; then
+    sh "$REDACT" "$LOG"
     # Print the end of the last log on screen (eips draws text rows).
     eips -c
     if [ -f "$LOG" ]; then
@@ -54,6 +58,8 @@ else
 fi
 
 mkdir -p "$DATA_DIR"
+# A run cut short (hard restart) never reached the cleanup's redaction.
+sh "$REDACT" "$LOG" "$LOG.old"
 [ -f "$LOG" ] && mv -f "$LOG" "$LOG.old"
 exec >"$LOG" 2>&1
 echo "== CrossPoint for Kindle, $(date)"
@@ -113,6 +119,8 @@ cleanup() {
     sleep 1
     lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home 2>/dev/null
     echo "== done"
+    # Last: sed -i replaces the file this shell is still writing to.
+    sh "$REDACT" "$LOG"
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP

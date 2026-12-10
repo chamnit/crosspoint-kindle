@@ -50,6 +50,11 @@ CrossPoint, a checklist of what worked, and these two files from the
    about the device and changes nothing. It keeps only the model part of the
    serial number.
 
+Both files leave out personal data: Wi-Fi network names, IP and MAC
+addresses and host names are replaced by `<network>`, `<ip>`, `<mac>` and
+`<host>` (from v0.3.1). Issues are public, so look the files over before
+attaching them anyway.
+
 Photos of anything that looks wrong help too. If CrossPoint gets stuck, hold
 the power button for about 40 seconds to restart the Kindle.
 

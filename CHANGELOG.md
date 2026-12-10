@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Privacy: `crosspoint.log` and the probe's `probe.txt`, which people
+  attach to public bug reports, no longer contain Wi-Fi network names, IP
+  or MAC addresses, or host names (`bin/redact.sh`, run by the launcher and
+  the probe; the probe also stops printing the host name in its system
+  line). The device report form says so and asks people to check before
+  attaching.
+
 ## v0.3.0 (2026-12-02)
 
 CrossPoint 2.1 (release candidate) underneath, and a tidier Library.

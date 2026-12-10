@@ -5,7 +5,8 @@
 # Writes /mnt/us/crosspoint/probe.txt (the USB drive's crosspoint/ folder).
 # Copy that file off over USB and attach it to an issue or send it on.
 # Leaves out personal data: only the model part of the serial number is
-# kept, and no Wi-Fi network names or account details are read.
+# kept, no Wi-Fi network names or account details are read, and
+# bin/redact.sh removes any IP or MAC address and host name that slips in.
 
 EXT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DATA_DIR="${CPK_DATA_DIR:-/mnt/us/crosspoint}"
@@ -25,7 +26,7 @@ lipc() { printf '%s %s = %s\n' "$1" "$2" "$(lipc-get-prop "$1" "$2" 2>&1 | head 
     echo "extension: $EXT_DIR, version $(cat "$EXT_DIR/VERSION" 2>/dev/null || echo '?')"
 
     section "System"
-    uname -a
+    uname -srvm  # not -a: that includes the network host name
     show /etc/prettyversion.txt /etc/version.txt
     # Model code only (serial prefix); the rest of the serial is left out.
     [ -r /proc/usid ] && echo "serial prefix: $(head -c 6 /proc/usid)"
@@ -115,6 +116,8 @@ lipc() { printf '%s %s = %s\n' "$1" "$2" "$(lipc-get-prop "$1" "$2" 2>&1 | head 
     echo
     echo "== end"
 } >"$OUT" 2>&1
+# Wi-Fi names, IP and MAC addresses, host names (also in process command lines).
+sh "$EXT_DIR/bin/redact.sh" "$OUT"
 
 # A scriptlet shows our stdout on screen; KUAL does not, so it passes --eips.
 echo "Probe saved to crosspoint/probe.txt"
