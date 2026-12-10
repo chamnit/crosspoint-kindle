@@ -3,12 +3,12 @@
 ## Unreleased
 
 - Privacy: `crosspoint.log` and the probe's `probe.txt`, which people
-  attach to public bug reports, no longer contain Wi-Fi network names, IP
-  or MAC addresses, or host names (`bin/redact.sh`, run by the launcher and
-  the probe; the probe also stops printing the host name in its system
-  line). The device report form says so and asks people to check before
-  attaching. Also removed: sync user names (`<user>`), logins and tokens in
-  URLs, and device identities.
+  attach to public bug reports, no longer record personal data. The
+  firmware's own log lines named Wi-Fi networks, the IP address, the
+  router's BSSID, the mDNS host name, the sync user name, and URLs with
+  logins or tokens; CrossPoint now leaves those values out before writing a
+  line (`src/KindlePrivacy.cpp`, unit-tested). The probe no longer collects
+  the host name or program command lines. The device report form says so.
 - Kindle (8th gen) report: its power button is not an input device (only
   powerd sees it), so it did nothing. On such models CrossPoint now lets
   powerd handle the button: the Kindle's screensaver and sleep, then

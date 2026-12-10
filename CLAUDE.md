@@ -25,6 +25,7 @@ tools/build.py --firmware ../crosspoint-reader --deps ../deps \
                --sysroot ../kindle-sysroot --tc ../kindle-tc/kindle- -j8
 tools/package.sh # build/crosspoint-kindle-v<VERSION>.zip (+ fonts/ from ../fonts-src)
 g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o /tmp/kit && /tmp/kit
+g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o /tmp/kpt && /tmp/kpt
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -72,6 +73,12 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 
 ## Invariants
 
+- No personal data in what users share: every firmware log line passes
+  through `HWCDC::write` (`src/HardwareSerial.h`), which drops Wi-Fi names,
+  addresses, host names, user names and URL logins/tokens
+  (`KindlePrivacy.cpp`; add a rule and a test line when the firmware logs a
+  new one). The probe collects no host name or command lines. This port's
+  own `[kindle]` messages must not print such values either.
 - Logical sizes come from `kindle_geometry::get()` (panel from FBInk, zoom),
   never from `EInkDisplay::DISPLAY_*`, which are the largest supported panel
   (Scribe), used only for storage.

@@ -4,9 +4,10 @@
 #
 # Writes /mnt/us/crosspoint/probe.txt (the USB drive's crosspoint/ folder).
 # Copy that file off over USB and attach it to an issue or send it on.
-# Leaves out personal data: only the model part of the serial number is
-# kept, no Wi-Fi network names or account details are read, and
-# bin/redact.sh removes any IP or MAC address and host name that slips in.
+# Collects no personal data: only the model part of the serial number, no
+# host name, no Wi-Fi network names, addresses or account details, and only
+# the names of running programs (not their command lines, which can carry
+# addresses).
 
 EXT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DATA_DIR="${CPK_DATA_DIR:-/mnt/us/crosspoint}"
@@ -93,14 +94,12 @@ lipc() { printf '%s %s = %s\n' "$1" "$2" "$(lipc-get-prop "$1" "$2" 2>&1 | head 
     for p in cvm awesome pillowd powerd blanket lipc-daemon; do
         printf '%s: %s\n' "$p" "$(pidof "$p" 2>/dev/null)"
     done
-    # Every process (pid, name, memory, command line), to find what draws
-    # the Kindle UI on firmware without cvm.
+    # Every process (pid, name, memory), to find what draws the Kindle UI.
+    # Names only: command lines can carry addresses.
     for d in /proc/[0-9]*; do
-        pid="${d#/proc/}"
         [ -r "$d/comm" ] || continue
         rss="$(awk '/^VmRSS/ {print $2}' "$d/status" 2>/dev/null)"
-        cmd="$(tr '\0' ' ' <"$d/cmdline" 2>/dev/null | cut -c1-120)"
-        printf '%6s %-16s %7s kB  %s\n' "$pid" "$(cat "$d/comm" 2>/dev/null)" "${rss:--}" "$cmd"
+        printf '%6s %-16s %7s kB\n' "${d#/proc/}" "$(cat "$d/comm" 2>/dev/null)" "${rss:--}"
     done
     # Which processes hold the touchscreen and framebuffer open.
     for d in /proc/[0-9]*; do
@@ -116,8 +115,6 @@ lipc() { printf '%s %s = %s\n' "$1" "$2" "$(lipc-get-prop "$1" "$2" 2>&1 | head 
     echo
     echo "== end"
 } >"$OUT" 2>&1
-# Wi-Fi names, IP and MAC addresses, host names (also in process command lines).
-sh "$EXT_DIR/bin/redact.sh" "$OUT"
 
 # A scriptlet shows our stdout on screen; KUAL does not, so it passes --eips.
 echo "Probe saved to crosspoint/probe.txt"
