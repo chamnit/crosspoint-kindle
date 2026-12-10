@@ -111,6 +111,12 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 
 ## Sleep, power, Wi-Fi
 
+- No power button device (Kindle 8th gen): CrossPoint cannot see presses, so
+  it sets powerd's preventScreenSaver back to 0 and powerd's own screensaver
+  and sleep handle them; the launcher's powerd watcher (explicit event list,
+  never '*': the Kindle may run its own '*' watcher, and cleanup pkills ours
+  by command line) logs `[powerd]` events and sends SIGUSR1 (redraw) on
+  outOfScreenSaver.
 - Sleep/wake (`kindleSleepUntilWake` in HalGPIO.cpp): powerd stays Active
   while cvm is paused, so CrossPoint writes "mem" to /sys/power/state itself;
   soft sleep if refused. Queued power events are dropped before sleeping;

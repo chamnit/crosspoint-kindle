@@ -92,13 +92,17 @@ OLD_LIGHT="$(lipc_get com.lab126.powerd flIntensity)"
 OLD_WIFI="$(lipc_get com.lab126.cmd wirelessEnable)"
 APP_PID=""
 WATCH_PID=""
+# powerd events to watch. An explicit list, not '*': the cleanup stops the
+# watcher by this command line, and the Kindle itself may run
+# "lipc-wait-event -m com.lab126.powerd *" (seen on the Scribe).
+POWERD_EVENTS="goingToScreenSaver,outOfScreenSaver,exitingScreenSaver,readyToSuspend,suspending,resuming,wakeupFromSuspend"
 
 cleanup() {
     trap - EXIT INT TERM HUP
     echo "== cleanup"
     if [ -n "$WATCH_PID" ]; then
         kill "$WATCH_PID" 2>/dev/null
-        pkill -f "lipc-wait-event -m com.lab126.powerd outOfScreenSaver" 2>/dev/null
+        pkill -f "lipc-wait-event -m com.lab126.powerd $POWERD_EVENTS" 2>/dev/null
     fi
     [ -n "$APP_PID" ] && kill "$APP_PID" 2>/dev/null
     for p in "$HTTP_PORT" "$WS_PORT"; do
@@ -173,12 +177,15 @@ export CPK_KINDLE_LIGHT="$OLD_LIGHT"
 APP_PID=$!
 echo "started CrossPoint ($APP_PID)"
 
-# After the Kindle wakes from its screensaver, ask CrossPoint to redraw.
+# Log every powerd event (sleep, wake, suspend; to diagnose models whose
+# power button only powerd sees), and after the Kindle wakes from its
+# screensaver ask CrossPoint to redraw.
 if command -v lipc-wait-event >/dev/null 2>&1; then
     (
-        lipc-wait-event -m com.lab126.powerd outOfScreenSaver 2>/dev/null |
-        while read -r _; do
-            kill -USR1 "$APP_PID" 2>/dev/null
+        lipc-wait-event -m com.lab126.powerd "$POWERD_EVENTS" 2>/dev/null |
+        while read -r event args; do
+            echo "[powerd] $event $args"
+            [ "$event" = "outOfScreenSaver" ] && kill -USR1 "$APP_PID" 2>/dev/null
         done
     ) &
     WATCH_PID=$!

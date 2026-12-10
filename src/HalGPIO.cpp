@@ -927,6 +927,17 @@ void HalGPIO::begin() {
     std::fprintf(stderr, "[kindle] touchscreen unavailable; exiting\n");
     _exit(4);
   }
+  // Kindle: with no power button device (Kindle 8th gen), CrossPoint cannot
+  // see presses; only powerd can. Let powerd act on them as usual: the
+  // launcher set preventScreenSaver, which turned the button off. powerd
+  // then shows the Kindle screensaver and sleeps; on wake the launcher's
+  // outOfScreenSaver watcher makes CrossPoint redraw (SIGUSR1).
+  if (!kindle_input::hasPowerKey() && !std::getenv("CPK_FAKE_FB")) {
+    std::fprintf(stderr, "[kindle] no power button device: the Kindle's own sleep handles the "
+                         "power button (screensaver, then CrossPoint redraws on wake)\n");
+    if (std::system("lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1") != 0)
+      std::fprintf(stderr, "[kindle] could not re-enable powerd's screensaver\n");
+  }
   // A key a script presses at 0 ms is held at power-on, so setup() sees it
   // the way the device sees a held button (Back skips reopening the book).
   processSyntheticEvents();

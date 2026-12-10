@@ -7,7 +7,13 @@
   or MAC addresses, or host names (`bin/redact.sh`, run by the launcher and
   the probe; the probe also stops printing the host name in its system
   line). The device report form says so and asks people to check before
-  attaching.
+  attaching. Also removed: sync user names (`<user>`), logins and tokens in
+  URLs, and device identities.
+- Kindle (8th gen) report: its power button is not an input device (only
+  powerd sees it), so it did nothing. On such models CrossPoint now lets
+  powerd handle the button: the Kindle's screensaver and sleep, then
+  CrossPoint redraws on wake. The launcher logs every powerd event.
+- Light controls are hidden on Kindles without a front light.
 
 ## v0.3.0 (2026-12-02)
 

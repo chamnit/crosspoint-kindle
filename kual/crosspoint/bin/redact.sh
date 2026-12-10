@@ -5,6 +5,9 @@
 #   MAC addresses (BSSID) -> <mac>
 #   Wi-Fi network names   -> <network>   (the firmware's Wi-Fi log lines)
 #   mDNS host names       -> <host>
+#   sync user names       -> <user>      (also user:password@ in URLs)
+#   tokens in URLs        -> <redacted>  (token=, key=, password=, ...)
+#   device identities     -> <id>
 # Usage: redact.sh FILE...    (busybox sed: -r, not -E)
 
 for f in "$@"; do
@@ -21,6 +24,10 @@ for f in "$@"; do
         -e 's/(password for )[^(]*( \()/\1<network>\2/' \
         -e 's/(oversized password for )[^(]*$/\1<network>/' \
         -e 's#(https?://)[^ /]*(\.local)#\1<host>\2#g' \
+        -e 's#(://)[^/@ ]*@#\1<user>@#g' \
+        -e 's/([?&](token|key|apikey|api_key|password|pass|auth|user|username|email)=)[^& ]*/\1<redacted>/g' \
+        -e 's/(credentials for user: ).*$/\1<user>/' \
+        -e 's/(Enrolled as ).*$/\1<id>/' \
         "$f" 2>/dev/null
 done
 exit 0

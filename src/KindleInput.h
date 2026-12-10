@@ -34,6 +34,9 @@ void poll(std::vector<Event>& out);
 // Waits up to timeoutMs for a power key press (used while asleep). Returns
 // true on a press. Other input is discarded.
 bool waitForPowerPress(int timeoutMs);
+// False on Kindles whose power button is not an input device (Kindle 8th
+// gen: powerd reads it from the PMIC). Valid after begin().
+bool hasPowerKey();
 // Blocks until the touchscreen or power key has an event to read, or
 // timeoutMs pass (a signal also ends the wait). Events are left queued.
 void waitForInput(int timeoutMs);
