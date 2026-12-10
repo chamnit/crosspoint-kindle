@@ -83,6 +83,7 @@ CVM_PID="$(pidof cvm)"
 AWESOME_PID="$(pidof awesome)"
 STATUSBAR_STOPPED=""
 OLD_LIGHT="$(lipc_get com.lab126.powerd flIntensity)"
+LIGHT_MAX="$(lipc_get com.lab126.powerd flMaxIntensity)"
 OLD_WIFI="$(lipc_get com.lab126.cmd wirelessEnable)"
 APP_PID=""
 WATCH_PID=""
@@ -108,7 +109,7 @@ cleanup() {
         lipc-set-prop com.lab126.cmd wirelessEnable "$OLD_WIFI" 2>/dev/null
         echo "Wi-Fi radio restored ($OLD_WIFI)"
     fi
-    [ -n "$OLD_LIGHT" ] && lipc-set-prop com.lab126.powerd flIntensity "$OLD_LIGHT" 2>/dev/null
+    # The light is shared: the Kindle keeps the level CrossPoint left.
     [ -n "$STATUSBAR_STOPPED" ] && start statusbar >/dev/null 2>&1
     [ -n "$AWESOME_PID" ] && kill -CONT "$AWESOME_PID" 2>/dev/null
     lipc-set-prop com.lab126.pillow disableEnablePillow enable 2>/dev/null
@@ -162,9 +163,10 @@ iptables -I INPUT -p udp --dport 8134 -j ACCEPT 2>/dev/null
 
 cd "$DATA_DIR" || exit 1
 
-# The Kindle's light level (0..24) before CrossPoint, for CrossPoint's first
-# run (KindleSettings.cpp .kindle-light-1).
-export CPK_KINDLE_LIGHT="$OLD_LIGHT"
+# CrossPoint starts with the Kindle's light (KindleSettings.cpp); only
+# numbers: models without a front light answer with an error text.
+case "$OLD_LIGHT" in ''|*[!0-9]*) ;; *) export CPK_KINDLE_LIGHT="$OLD_LIGHT" ;; esac
+case "$LIGHT_MAX" in ''|*[!0-9]*) ;; *) export CPK_KINDLE_LIGHT_MAX="$LIGHT_MAX" ;; esac
 "$BIN" &
 APP_PID=$!
 echo "started CrossPoint ($APP_PID)"

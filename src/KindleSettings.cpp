@@ -6,10 +6,6 @@
 //                    earlier build picks up the current folder exclusions
 //                    (Kindle system and jailbreak folders, dot files; see
 //                    tools/build.py). Bump the number when they change.
-// .kindle-light-1    Start CrossPoint's front light from the Kindle's own level
-//                    (CPK_KINDLE_LIGHT, 0..24, from the launcher), so a first
-//                    run is not dark. CrossPoint's own default is off; it keeps
-//                    its own light setting after this.
 // .kindle-defaults-1 Switch both page-turn gestures to "tap and swipe" and the
 //                    reader menu to a tap. CrossPoint's defaults (swipe only)
 //                    suit button devices. Later changes in Settings are kept.
@@ -41,15 +37,27 @@ void kindleApplySettingsDefaultsOnce() {
     library::markLibraryIndexDirty();
     std::fprintf(stderr, "[kindle] library index marked for rebuild\n");
   }
-  if (const char* level = std::getenv("CPK_KINDLE_LIGHT"); level && *level &&
-      firstTime(".kindle-light-1", "Front light started from the Kindle's level\n")) {
-    const long l = std::strtol(level, nullptr, 10);
-    if (l > 0) {
-      SETTINGS.frontlightOn = 1;
-      SETTINGS.frontlightBrightness = static_cast<uint8_t>(l >= 24 ? 100 : (l * 100 + 12) / 24);
+  // One front light, shared with the Kindle: every launch starts from the
+  // Kindle's current level (CPK_KINDLE_LIGHT, 0..CPK_KINDLE_LIGHT_MAX, from
+  // the launcher), and the launcher leaves CrossPoint's level in place at
+  // exit. Unset afterwards so the restart after a wake keeps changes made in
+  // CrossPoint. Not numeric (no front light: powerd has no flIntensity): skip.
+  if (const char* level = std::getenv("CPK_KINDLE_LIGHT"); level && *level) {
+    char* end = nullptr;
+    const long l = std::strtol(level, &end, 10);
+    long max = 24;
+    if (const char* m = std::getenv("CPK_KINDLE_LIGHT_MAX"); m && std::strtol(m, nullptr, 10) > 0)
+      max = std::strtol(m, nullptr, 10);
+    if (end != level && l >= 0) {
+      SETTINGS.frontlightOn = l > 0 ? 1 : 0;
+      if (l > 0) {
+        const long percent = (l * 100 + max / 2) / max;
+        SETTINGS.frontlightBrightness = static_cast<uint8_t>(percent < 1 ? 1 : percent > 100 ? 100 : percent);
+      }
       SETTINGS.saveToFile();
+      std::fprintf(stderr, "[kindle] front light follows the Kindle: level %ld of %ld\n", l, max);
     }
-    std::fprintf(stderr, "[kindle] front light from the Kindle's level %ld\n", l);
+    unsetenv("CPK_KINDLE_LIGHT");
   }
   static const char* const kMarker = ".kindle-defaults-1";  // in /mnt/us/crosspoint
   if (FILE* f = std::fopen(kMarker, "r")) {

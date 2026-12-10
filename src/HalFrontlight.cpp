@@ -10,12 +10,18 @@
 #include <iostream>
 
 namespace {
-// Kindle: powerd owns the frontlight. Its flIntensity range is 0..24 on the
-// Paperwhite 3. Runs lipc-set-prop in the background so a slider drag never
+// Kindle: powerd owns the frontlight. Its flIntensity range is
+// 0..flMaxIntensity (24 on the PW3 and Scribe), passed by the launcher as
+// CPK_KINDLE_LIGHT_MAX. Runs lipc-set-prop in the background so a slider drag never
 // stalls the UI; skipped under CPK_FAKE_FB (PC test runs).
 void applyKindleFrontlight(bool on, uint8_t percent) {
   static int lastLevel = -1;
-  const int level = on ? std::max(1, (percent * 24 + 50) / 100) : 0;
+  static const int maxLevel = [] {
+    const char* m = std::getenv("CPK_KINDLE_LIGHT_MAX");
+    const long v = m ? std::strtol(m, nullptr, 10) : 0;
+    return v > 0 && v <= 1000 ? static_cast<int>(v) : 24;
+  }();
+  const int level = on ? std::max(1, (percent * maxLevel + 50) / 100) : 0;
   if (level == lastLevel || std::getenv("CPK_FAKE_FB"))
     return;
   lastLevel = level;

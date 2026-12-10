@@ -135,6 +135,11 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   exports `CPK_WIFI_WAS_TURNED_OFF=1`. `WiFi.mode()` and `ESP.restart()` (a
   no-op restart on this port) drive it; `disconnect(wifioff)` does not (the
   firmware uses it to cancel joins).
+- Front light: one light shared with the Kindle. The launcher passes
+  powerd's flIntensity/flMaxIntensity (CPK_KINDLE_LIGHT, _MAX; numbers only);
+  `KindleSettings.cpp` makes them CrossPoint's light at every launch and
+  unsets CPK_KINDLE_LIGHT so the wake restart keeps in-app changes; the
+  launcher does not restore the old level at exit.
 - Power log: `KindlePowerLog.cpp`; stock-reader baseline:
   `kual/crosspoint/bin/powerlog.sh`.
 

@@ -42,6 +42,15 @@ back to the Library overlapped the cvm pause. Fixed by running scriptlet
 launches in the foreground. The light was off while CrossPoint ran: its own
 light setting starts off; now the first run starts from the Kindle's level.
 
+## Paperwhite 2: second report (v0.2.1/v0.3.0)
+
+Starts and exits cleanly (the scriptlet "Application Error" is gone), but
+the front light went off while CrossPoint ran and came back at exit:
+CrossPoint applied its own saved light setting (off), and v0.2.1 copied the
+Kindle's level only on the first run after updating. Since then the light
+is shared on every launch (KindleSettings.cpp, CPK_KINDLE_LIGHT /
+CPK_KINDLE_LIGHT_MAX) and the launcher no longer restores the old level.
+
 ## Kindle (8th gen, 2016, "Basic 2", Eanab/Heisenberg): first report
 
 From issue #5 (firmware 5.16.2.1.1, KUAL, v0.3.0): starts, touch, Back,
