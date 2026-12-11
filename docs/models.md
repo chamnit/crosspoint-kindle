@@ -68,8 +68,9 @@ reading, images and Wi-Fi transfer by IP work. FBInk: "Basic 2", 600 x 800,
 - No front light (no `/sys/class/backlight`, powerd has no flIntensity):
   the light controls are now hidden.
 - Battery `bd7181x_bat`; cover `/sys/devices/platform/heisenberg_hall.0/hall_detect` (no cover to test).
-- `crosspoint.local` does not resolve: the port's mDNS (`src/ESPmDNS.h`) is
-  the simulator's no-op, on every Kindle.
+- `crosspoint.local` did not resolve: the port's mDNS (`src/ESPmDNS.h`) was
+  the simulator's no-op, on every Kindle. Now a small responder
+  (`src/KindleMdns.cpp`, v0.3.1).
 
 ## Scribe: changes made for it
 

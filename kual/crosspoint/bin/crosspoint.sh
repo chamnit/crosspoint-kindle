@@ -104,6 +104,7 @@ cleanup() {
         iptables -D INPUT -p tcp --dport "$p" -j ACCEPT 2>/dev/null
     done
     iptables -D INPUT -p udp --dport 8134 -j ACCEPT 2>/dev/null
+    iptables -D INPUT -p udp --dport 5353 -j ACCEPT 2>/dev/null
     lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
     if [ -n "$CPK_WIFI_WAS_TURNED_OFF" ] && [ -n "$OLD_WIFI" ]; then
         lipc-set-prop com.lab126.cmd wirelessEnable "$OLD_WIFI" 2>/dev/null
@@ -160,6 +161,8 @@ for p in "$HTTP_PORT" "$WS_PORT"; do
     iptables -I INPUT -p tcp --dport "$p" -j ACCEPT 2>/dev/null
 done
 iptables -I INPUT -p udp --dport 8134 -j ACCEPT 2>/dev/null
+# mDNS, so http://crosspoint.local/ finds the transfer page (KindleMdns.cpp).
+iptables -I INPUT -p udp --dport 5353 -j ACCEPT 2>/dev/null
 
 cd "$DATA_DIR" || exit 1
 

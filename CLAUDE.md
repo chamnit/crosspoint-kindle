@@ -26,6 +26,7 @@ tools/build.py --firmware ../crosspoint-reader --deps ../deps \
 tools/package.sh # build/crosspoint-kindle-v<VERSION>.zip (+ fonts/ from ../fonts-src)
 g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o /tmp/kit && /tmp/kit
 g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o /tmp/kpt && /tmp/kpt
+g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o /tmp/kmt && /tmp/kmt
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -140,6 +141,10 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `KindleSettings.cpp` makes them CrossPoint's light at every launch and
   unsets CPK_KINDLE_LIGHT so the wake restart keeps in-app changes; the
   launcher does not restore the old level at exit.
+- mDNS: `KindleMdns.cpp` (behind `src/ESPmDNS.h`) answers A queries for
+  `crosspoint.local` on UDP 5353 while the firmware has MDNS begun (file
+  transfer, Calibre); the launcher opens 5353 in the firewall. It logs the
+  name only, never the address.
 - Power log: `KindlePowerLog.cpp`; stock-reader baseline:
   `kual/crosspoint/bin/powerlog.sh`.
 

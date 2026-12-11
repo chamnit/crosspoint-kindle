@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.3.1 (2026-12-11)
+
+Privacy, and fixes from the Kindle 8th gen and Paperwhite 2 reports.
 
 - Privacy: `crosspoint.log` and the probe's `probe.txt`, which people
   attach to public bug reports, no longer record personal data. The
@@ -16,6 +18,11 @@
   powerd handle the button: the Kindle's screensaver and sleep, then
   CrossPoint redraws on wake. The launcher logs every powerd event.
 - Light controls are hidden on Kindles without a front light.
+- `http://crosspoint.local/` reaches the Wi-Fi file transfer page (Kindle
+  8th gen report): a small mDNS responder (`src/KindleMdns.cpp`) replaces
+  the simulator's no-op and answers for the name while the transfer page
+  is open; the launcher opens UDP 5353 in the firewall. Tested with unicast
+  and multicast queries, native and as the ARM build under qemu.
 - One front light, shared with the Kindle (Paperwhite 2 report: the light
   went off while CrossPoint ran). Every launch now starts with the Kindle's
   own light, on or off, at the same brightness (scaled by powerd's
