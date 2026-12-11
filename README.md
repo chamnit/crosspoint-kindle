@@ -28,7 +28,7 @@ Kept up to date from test reports.
 | --- | --- | --- |
 | Paperwhite 3 (7th gen, 2015) | ✅ Works | Firmware 5.x, KUAL |
 | Scribe (1st gen, 2022) | ✅ Works | Firmware 5.19.4, Library scriptlet. The pen is not used yet |
-| Kindle (8th gen, 2016) | ⚠️ Mostly works | Firmware 5.16.2.1.1, KUAL. Reading, touch, images and Wi-Fi transfer work (by IP address; `crosspoint.local` works from v0.3.1). The power button did nothing in v0.3.0; from v0.3.1 the button and the cover use the Kindle's own sleep (its screensaver), not yet confirmed on the device. No front light on this model |
+| Kindle (8th gen, 2016) | ⚠️ Mostly works | Firmware 5.16.2.1.1, KUAL or Library scriptlet. Reading, touch, images and Wi-Fi transfer work (by IP address; `crosspoint.local` works from v0.3.1). The power button did nothing up to v0.3.1; the next version fixes it and shows CrossPoint's own sleep screen (tested). Auto-sleep and the cover not yet confirmed. No front light on this model |
 | Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. The light went off while CrossPoint ran; the next version shares the Kindle's light. Sleep, cover and Wi-Fi not yet reported |
 | Any other Kindle | ❔ Untested | May work: screen size, touch and paths are detected at startup |
 
@@ -295,7 +295,7 @@ Remove the `#` to turn one on.
 
 | Piece | What it does |
 | --- | --- |
-| `kual/crosspoint/` | The KUAL extension. `bin/crosspoint.sh` pauses the Kindle UI (SIGSTOP on `cvm` and `awesome`, stops the status bar, disables pillow, sets `preventScreenSaver`), turns Wi-Fi off, opens ports 80, 81 and UDP 8134, runs CrossPoint and undoes everything on exit. `bin/powerlog.sh` is the stock-reader power log. |
+| `kual/crosspoint/` | The KUAL extension. `bin/crosspoint.sh` pauses the Kindle UI (SIGSTOP on `cvm` and `awesome`; only `awesome` on a Kindle with no power key device, stops the status bar, disables pillow, sets `preventScreenSaver`), turns Wi-Fi off, opens ports 80, 81 and UDP 8134, runs CrossPoint and undoes everything on exit. `bin/powerlog.sh` is the stock-reader power log. |
 | `src/simulator_main.cpp` | Entry point: the simulator's frame loop without SDL. |
 | `src/KindleScreen.*` | Scales the firmware buffer up (bilinear), rotates it onto the portrait panel, finds the changed rectangle, copies it into `/dev/fb0` and refreshes it through FBInk. |
 | `src/KindleGeometry.h` | Zoom: the size of the buffer the firmware draws into. |

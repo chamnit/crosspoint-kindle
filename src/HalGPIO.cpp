@@ -729,6 +729,7 @@ static unsigned long frameNo = 0;
 static bool coverPressPending = false;  // see pollCover()
 static unsigned long coverPressFrame = 0;
 static void pollCover();
+static void pollKindleScreensaver();
 static unsigned long backPressedFrame = 0;
 static bool backPending = false;
 
@@ -1036,6 +1037,7 @@ void HalGPIO::update() {
     releasedThisFrame[HalGPIO::BTN_POWER] = true;
   }
   pollCover();
+  pollKindleScreensaver();
   kindlePowerLogTick();
   processSyntheticEvents();
   updateTouchHold();
@@ -1440,21 +1442,77 @@ static void kindleSleepUntilWake() {
 // sleep: press powerd's virtual power button (as KOReader's toggleSuspend),
 // then wait for the screensaver to come and go (SIGUSR2, SIGUSR1 from the
 // launcher's powerd watcher). The process is frozen while suspended.
-static void powerdSleepUntilWake() {
-  std::fprintf(stderr, "[kindle] asking the Kindle to sleep (powerd)\n");
-  kindleRun("lipc-set-prop -i com.lab126.powerd powerButton 1 >/dev/null 2>&1");
-  for (int i = 0; i < 50 && !kindleScreensaverUp.load(); ++i) {
-    if (quitRequested.load())
-      return;
+static bool waitWhileScreensaver(int ms) {
+  for (int t = 0; t < ms; t += 100) {
+    if (!kindleScreensaverUp.load() || quitRequested.load())
+      return false;
     delay(100);
   }
-  if (!kindleScreensaverUp.load()) {
-    std::fprintf(stderr, "[kindle] powerd did not show its screensaver; staying awake\n");
+  return kindleScreensaverUp.load() && !quitRequested.load();
+}
+
+// Set when the Kindle's screensaver (power button, cover, powerd's idle
+// timer) started this sleep rather than CrossPoint (pollKindleScreensaver).
+static bool sleepFromScreensaver = false;
+
+static void powerdSleepUntilWake() {
+  const bool fromScreensaver = sleepFromScreensaver;
+  sleepFromScreensaver = false;
+  if (fromScreensaver && !kindleScreensaverUp.load()) {
+    // The Kindle slept and woke again while the sleep screen was rendering
+    // (powerd may suspend at any moment). Pressing powerd's button now would
+    // put it straight back to sleep.
+    std::fprintf(stderr, "[kindle] Kindle screensaver already gone: waking\n");
     return;
+  }
+  if (!kindleScreensaverUp.load()) {
+    std::fprintf(stderr, "[kindle] asking the Kindle to sleep (powerd)\n");
+    kindleRun("lipc-set-prop -i com.lab126.powerd powerButton 1 >/dev/null 2>&1");
+    for (int i = 0; i < 50 && !kindleScreensaverUp.load(); ++i) {
+      if (quitRequested.load())
+        return;
+      delay(100);
+    }
+    if (!kindleScreensaverUp.load()) {
+      std::fprintf(stderr, "[kindle] powerd did not show its screensaver; staying awake\n");
+      return;
+    }
+  }
+  // The Kindle may draw its own screensaver as it goes down. If it does, put
+  // CrossPoint's sleep screen (the last frame, rendered just before this)
+  // back over it; checked twice in case the Kindle's is slow. redrawLast()
+  // does nothing when the panel still shows our frame, so no extra flash.
+  // powerd may suspend the machine at any point; each step checks that the
+  // screensaver is still up.
+  for (int waitMs : {900, 1600}) {
+    if (!waitWhileScreensaver(waitMs))
+      break;
+    if (kindle_screen::redrawLast())
+      std::fprintf(stderr, "[kindle] sleep screen redrawn over the Kindle's\n");
   }
   while (kindleScreensaverUp.load() && !quitRequested.load())
     delay(200);
   std::fprintf(stderr, "[kindle] woken (powerd)\n");
+}
+
+// Where powerd owns sleep (Kindle 8th gen), its screensaver is the only sign
+// that the power button was pressed or the cover closed: the launcher sends
+// SIGUSR2 on goingToScreenSaver. Treat it as a power press, so CrossPoint
+// renders its own sleep screen (the book cover, as on other devices) and
+// enters startDeepSleep(), which puts that screen back over the Kindle's.
+static void pollKindleScreensaver() {
+  static bool seen = false;
+  const bool up = kindleScreensaverUp.load();
+  if (up && !seen && powerdOwnsSleep()) {
+    std::fprintf(stderr, "[kindle] Kindle screensaver: showing CrossPoint's sleep screen\n");
+    sleepFromScreensaver = true;
+    pressedThisFrame[HalGPIO::BTN_POWER] = true;
+    syntheticButtonDown[HalGPIO::BTN_POWER] = true;
+    buttonPressTime[HalGPIO::BTN_POWER] = std::max<uint32_t>(1, SDL_GetTicks() - 600);
+    coverPressPending = true;
+    coverPressFrame = frameNo;
+  }
+  seen = up;
 }
 
 // Cover closed while CrossPoint is running: same as a power press (sleep).

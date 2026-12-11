@@ -327,6 +327,9 @@ def gather(fw, deps):
     # 1. This repo: host HAL + Arduino/ESP-IDF shims. Its headers must win
     #    over the SDK's device headers, so it goes first on the include path.
     libs.append(platformio_lib("kindle_hal", HERE))
+    # Not the repo root itself: on a case-insensitive filesystem (macOS) its
+    # VERSION file would be found for the C++ standard header <version>.
+    libs[-1].include_dirs.remove(HERE)
 
     # 2. Firmware lib/ (except the device HAL, which the host HAL replaces).
     import json

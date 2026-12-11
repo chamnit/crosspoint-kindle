@@ -41,9 +41,10 @@ bool begin(uint16_t bufferWidth, uint16_t bufferHeight);
 // 255 = white, in firmware buffer coordinates. Thread-safe.
 void present(const uint8_t* gray, Mapping mapping, Waveform waveform);
 
-// Push the last frame again with a full flash (used after the Kindle wakes,
-// because powerd/blanket may have drawn over the panel meanwhile).
-void redrawLast();
+// Push the last frame again with a full flash if another program (powerd,
+// blanket, the Kindle UI) drew over it; used around the Kindle's screensaver.
+// Returns whether it redrew.
+bool redrawLast();
 
 // Touch axis quirks FBInk knows for this Kindle model.
 void touchQuirks(bool& swapAxes, bool& mirrorX, bool& mirrorY);

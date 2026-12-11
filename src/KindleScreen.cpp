@@ -336,13 +336,50 @@ void present(const uint8_t* gray, Mapping mapping, Waveform waveform) {
   haveOnScreen = true;
 }
 
-void redrawLast() {
+// Does the framebuffer still hold the last frame we sent? Another program
+// (the Kindle's screensaver or UI) drawing on the panel writes it there.
+static bool framebufferMatchesOnScreen() {
+  const bool invert = state.inverted_grayscale;
+  for (uint16_t y = 0; y < panH; ++y) {
+    const uint8_t* want = onScreen.data() + static_cast<size_t>(y) * panW;
+    const uint8_t* row = fbMem + static_cast<size_t>(y) * state.scanline_stride;
+    if (state.bpp == 8) {
+      if (invert) {
+        for (uint16_t i = 0; i < panW; ++i)
+          if (row[i] != static_cast<uint8_t>(~want[i])) return false;
+      } else if (std::memcmp(row, want, panW) != 0) {
+        return false;
+      }
+    } else if (state.bpp == 32) {
+      const uint32_t* px = reinterpret_cast<const uint32_t*>(row);
+      for (uint16_t i = 0; i < panW; ++i) {
+        const uint32_t g = want[i];
+        if ((px[i] & 0xFFFFFFu) != ((g << 16) | (g << 8) | g)) return false;
+      }
+    } else if (state.bpp == 16) {
+      const uint16_t* px = reinterpret_cast<const uint16_t*>(row);
+      for (uint16_t i = 0; i < panW; ++i) {
+        const uint16_t g = want[i];
+        if (px[i] != static_cast<uint16_t>(((g >> 3) << 11) | ((g >> 2) << 5) | (g >> 3)))
+          return false;
+      }
+    } else {
+      return false;  // unknown layout: always redraw
+    }
+  }
+  return true;
+}
+
+bool redrawLast() {
   std::lock_guard<std::mutex> lock(screenMutex);
-  if (!fbMem || !haveOnScreen) return;
+  if (!fbMem || !haveOnScreen) return false;
+  // Each redraw is a full flash: skip it when nothing else drew.
+  if (framebufferMatchesOnScreen()) return false;
   panel = onScreen;
   const Rect r{0, 0, panW, panH};
   copyToFramebuffer(r);
   sendRefresh(r, Waveform::Full);
+  return true;
 }
 
 void touchQuirks(bool& swapAxes, bool& mirrorX, bool& mirrorY) {

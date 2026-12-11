@@ -71,6 +71,20 @@ reading, images and Wi-Fi transfer by IP work. FBInk: "Basic 2", 600 x 800,
   timer (`touchScreenSaverTimeout`) while touched, since it grabs the
   touchscreen, and ignores touches between goingToScreenSaver (SIGUSR2) and
   outOfScreenSaver (SIGUSR1).
+- Second test (firmware 5.16.2.1.1, WinterBreak, Library scriptlet, v0.3.1):
+  the button still did nothing and auto-sleep failed
+  (`lipc-set-prop -i com.lab126.powerd powerButton 1` exit 15). Found on the
+  device, in order: the powerd watcher logged nothing (a piped
+  `lipc-wait-event -m` buffers its output; now one call per event);
+  preventScreenSaver did go to 0; with cvm paused, presses changed nothing
+  (powerd stayed `active`, no events), so the button reaches powerd only
+  through the framework; with nothing paused the button worked but the
+  Kindle UI repainted over part of the page on wake; with only `awesome`
+  paused the button worked and no Kindle lock screen appeared. The launcher
+  now chooses that (`wm`) when no input device has KEY_POWER, and
+  CrossPoint turns goingToScreenSaver into a power press, so its own sleep
+  screen shows (tested: book cover and default), then wakes on the next
+  press with one refresh. Auto-sleep and the cover not yet tested here.
 - No front light (no `/sys/class/backlight`, powerd has no flIntensity):
   the light controls are now hidden.
 - Battery `bd7181x_bat`; cover `/sys/devices/platform/heisenberg_hall.0/hall_detect` (no cover to test).
