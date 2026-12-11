@@ -28,7 +28,7 @@ Kept up to date from test reports.
 | --- | --- | --- |
 | Paperwhite 3 (7th gen, 2015) | ✅ Works | Firmware 5.x, KUAL |
 | Scribe (1st gen, 2022) | ✅ Works | Firmware 5.19.4, Library scriptlet. The pen is not used yet |
-| Kindle (8th gen, 2016) | ⚠️ Mostly works | Firmware 5.16.2.1.1, KUAL or Library scriptlet. Reading, touch, images and Wi-Fi transfer work (by IP address; `crosspoint.local` works from v0.3.1). The power button did nothing up to v0.3.1; the next version fixes it and shows CrossPoint's own sleep screen (tested). Auto-sleep and the cover not yet confirmed. No front light on this model |
+| Kindle (8th gen, 2016) | ✅ Works | Firmware 5.16.2.1.1, KUAL or Library scriptlet. Reading, touch, images, Wi-Fi transfer (`crosspoint.local` too) and the power button with CrossPoint's own sleep screen work. No front light on this model |
 | Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. The light went off while CrossPoint ran; the next version shares the Kindle's light. Sleep, cover and Wi-Fi not yet reported |
 | Any other Kindle | ❔ Untested | May work: screen size, touch and paths are detected at startup |
 
