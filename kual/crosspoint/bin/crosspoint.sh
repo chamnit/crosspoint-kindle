@@ -182,7 +182,10 @@ if command -v lipc-wait-event >/dev/null 2>&1; then
         lipc-wait-event -m com.lab126.powerd "$POWERD_EVENTS" 2>/dev/null |
         while read -r event args; do
             echo "[powerd] $event $args"
-            [ "$event" = "outOfScreenSaver" ] && kill -USR1 "$APP_PID" 2>/dev/null
+            case "$event" in
+                goingToScreenSaver) kill -USR2 "$APP_PID" 2>/dev/null ;;  # ignore touches
+                outOfScreenSaver) kill -USR1 "$APP_PID" 2>/dev/null ;;    # redraw
+            esac
         done
     ) &
     WATCH_PID=$!

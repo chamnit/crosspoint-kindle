@@ -64,7 +64,13 @@ reading, images and Wi-Fi transfer by IP work. FBInk: "Basic 2", 600 x 800,
   then: with no power key device, CrossPoint sets preventScreenSaver 0 so
   powerd's own screensaver and sleep run; the launcher's outOfScreenSaver
   watcher makes CrossPoint redraw on wake, and it now logs every powerd
-  event (`[powerd] ...`) to confirm this on the device.
+  event (`[powerd] ...`) to confirm this on the device. powerd then owns
+  all sleep on this model: the cover too (CrossPoint stops polling the hall
+  sensor, which powerd also watches), CrossPoint's auto-sleep presses
+  powerd's virtual button (`powerButton`), CrossPoint resets powerd's idle
+  timer (`touchScreenSaverTimeout`) while touched, since it grabs the
+  touchscreen, and ignores touches between goingToScreenSaver (SIGUSR2) and
+  outOfScreenSaver (SIGUSR1).
 - No front light (no `/sys/class/backlight`, powerd has no flIntensity):
   the light controls are now hidden.
 - Battery `bd7181x_bat`; cover `/sys/devices/platform/heisenberg_hall.0/hall_detect` (no cover to test).

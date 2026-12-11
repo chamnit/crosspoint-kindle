@@ -773,6 +773,27 @@ static unsigned long kindleWokeAt = 0;
 static unsigned long powerPressFrame = 0;
 static bool powerReleasePending = false;
 
+// Kindle: on models whose power button only powerd sees (no input device,
+// Kindle 8th gen), powerd owns sleep: its screensaver and suspend handle the
+// button and the cover, CrossPoint's own sleep requests go to powerd, and
+// CrossPoint keeps powerd's idle timer from firing while it is used (it
+// grabs the touchscreen, so powerd sees no activity). Elsewhere CrossPoint
+// sleeps the Kindle itself (kindleSleepUntilWake).
+std::atomic<bool> kindleScreensaverUp{false};  // set/cleared by SIGUSR2/SIGUSR1
+static bool powerdOwnsSleep() {
+  return !kindle_input::hasPowerKey() && !std::getenv("CPK_FAKE_FB");
+}
+
+// Reset powerd's idle (T1) timer, at most once a minute, as KOReader does.
+static void keepPowerdAwake() {
+  static unsigned long last = 0;
+  if (last != 0 && millis() - last < 60000)
+    return;
+  last = std::max<unsigned long>(1, millis());
+  if (std::system("lipc-set-prop -i com.lab126.powerd touchScreenSaverTimeout 1 >/dev/null 2>&1 &") != 0)
+    std::fprintf(stderr, "[kindle] could not reset powerd's idle timer\n");
+}
+
 static void pollKindleTouch() {
   if (backPending && frameNo > backPressedFrame) {
     backPending = false;
@@ -782,6 +803,18 @@ static void pollKindleTouch() {
   static std::vector<kindle_input::Event> events;
   events.clear();
   kindle_input::poll(events);
+  if (kindleScreensaverUp.load()) {
+    // The Kindle screensaver is showing: these touches are not for the page
+    // underneath (keep the power key events, which powerd also gets).
+    events.erase(std::remove_if(events.begin(), events.end(),
+                                [](const kindle_input::Event &e) {
+                                  return e.type != kindle_input::Event::Type::PowerDown &&
+                                         e.type != kindle_input::Event::Type::PowerUp;
+                                }),
+                 events.end());
+  } else if (!events.empty() && powerdOwnsSleep()) {
+    keepPowerdAwake();
+  }
   for (const auto &ev : events) {
     float nx = 0.0f, ny = 0.0f;
     panelToLogical(ev.u, ev.v, nx, ny);
@@ -1403,9 +1436,33 @@ static void kindleSleepUntilWake() {
   }
 }
 
+// CrossPoint asked to sleep (auto-sleep timeout, menu) where powerd owns
+// sleep: press powerd's virtual power button (as KOReader's toggleSuspend),
+// then wait for the screensaver to come and go (SIGUSR2, SIGUSR1 from the
+// launcher's powerd watcher). The process is frozen while suspended.
+static void powerdSleepUntilWake() {
+  std::fprintf(stderr, "[kindle] asking the Kindle to sleep (powerd)\n");
+  kindleRun("lipc-set-prop -i com.lab126.powerd powerButton 1 >/dev/null 2>&1");
+  for (int i = 0; i < 50 && !kindleScreensaverUp.load(); ++i) {
+    if (quitRequested.load())
+      return;
+    delay(100);
+  }
+  if (!kindleScreensaverUp.load()) {
+    std::fprintf(stderr, "[kindle] powerd did not show its screensaver; staying awake\n");
+    return;
+  }
+  while (kindleScreensaverUp.load() && !quitRequested.load())
+    delay(200);
+  std::fprintf(stderr, "[kindle] woken (powerd)\n");
+}
+
 // Cover closed while CrossPoint is running: same as a power press (sleep).
 // Called from HalGPIO::update(); reads the sensor twice a second.
 static void pollCover() {
+  // powerd handles the cover itself where it owns sleep (see powerdOwnsSleep).
+  if (powerdOwnsSleep())
+    return;
   static unsigned long lastRead = 0;
   static int last = -2;
   if (millis() - lastRead < 500)
@@ -1431,11 +1488,17 @@ void HalGPIO::startDeepSleep() {
     quitRequested.store(true);
     return;
   }
-  kindleSleepUntilWake();
+  if (powerdOwnsSleep()) {
+    powerdSleepUntilWake();
+  } else {
+    kindleSleepUntilWake();
+  }
   if (quitRequested.load())
     return;
-  // powerd's idle timer kept running while we slept; restart it.
-  kindleRun("lipc-set-prop com.lab126.powerd preventScreenSaver 1 >/dev/null 2>&1");
+  // powerd's idle timer kept running while we slept; restart it. (Not where
+  // powerd owns sleep: there it must stay free to act on the button.)
+  if (!powerdOwnsSleep())
+    kindleRun("lipc-set-prop com.lab126.powerd preventScreenSaver 1 >/dev/null 2>&1");
   // An ESP32 wakes from deep sleep by rebooting, and the firmware expects
   // exactly that (it reopens the book). Restart this process the same way.
   setenv("CPK_JUST_WOKE", "1", 1);
