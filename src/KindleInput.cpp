@@ -355,6 +355,8 @@ void pollPowerKey(std::vector<Event>& out) {
 
 }  // namespace
 
+bool hasPowerKey() { return keyFd >= 0; }
+
 bool waitForPowerPress(int timeoutMs) {
   if (keyFd < 0) {
     usleep(static_cast<useconds_t>(timeoutMs) * 1000);

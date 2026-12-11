@@ -4,6 +4,7 @@
 #include <iostream>
 
 #include "Arduino.h"
+#include "KindlePrivacy.h"
 #include "Print.h"
 #include "SimLog.h"
 #include "Stream.h"
@@ -14,8 +15,12 @@ public:
   void setTxTimeoutMs(uint32_t timeoutMs) {}
   size_t write(uint8_t c) override { return write(&c, 1); }
   size_t write(const uint8_t *buffer, size_t size) override {
-    std::cerr.write((const char *)buffer, size);
-    sim_log::write((const char *)buffer, size);
+    // Kindle: every firmware log line comes through here. Personal values
+    // (Wi-Fi names, addresses, user names; KindlePrivacy.h) are removed
+    // before the line is written anywhere.
+    const std::string clean = kindle_privacy::scrub((const char *)buffer, size);
+    std::cerr.write(clean.data(), static_cast<std::streamsize>(clean.size()));
+    sim_log::write(clean.data(), clean.size());
     return size;
   }
   int available() override { return 0; }

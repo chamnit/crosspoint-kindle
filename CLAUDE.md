@@ -25,6 +25,8 @@ tools/build.py --firmware ../crosspoint-reader --deps ../deps \
                --sysroot ../kindle-sysroot --tc ../kindle-tc/kindle- -j8
 tools/package.sh # build/crosspoint-kindle-v<VERSION>.zip (+ fonts/ from ../fonts-src)
 g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o /tmp/kit && /tmp/kit
+g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o /tmp/kpt && /tmp/kpt
+g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o /tmp/kmt && /tmp/kmt
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -72,6 +74,12 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 
 ## Invariants
 
+- No personal data in what users share: every firmware log line passes
+  through `HWCDC::write` (`src/HardwareSerial.h`), which drops Wi-Fi names,
+  addresses, host names, user names and URL logins/tokens
+  (`KindlePrivacy.cpp`; add a rule and a test line when the firmware logs a
+  new one). The probe collects no host name or command lines. This port's
+  own `[kindle]` messages must not print such values either.
 - Logical sizes come from `kindle_geometry::get()` (panel from FBInk, zoom),
   never from `EInkDisplay::DISPLAY_*`, which are the largest supported panel
   (Scribe), used only for storage.
@@ -111,6 +119,17 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 
 ## Sleep, power, Wi-Fi
 
+- No power button device (Kindle 8th gen): powerd owns all sleep
+  (`powerdOwnsSleep()` in HalGPIO.cpp). CrossPoint sets preventScreenSaver
+  back to 0, leaves the cover to powerd (no hall polling), sends its own
+  sleep requests to powerd (`powerButton 1`, then waits for the screensaver
+  to come and go), resets powerd's idle timer (`touchScreenSaverTimeout`,
+  once a minute while touched; it grabs the touchscreen) and drops touches
+  while the screensaver shows. The launcher's powerd watcher (explicit event
+  list, never '*': the Kindle may run its own '*' watcher, and cleanup pkills
+  ours by command line) logs `[powerd]` events and sends SIGUSR2 on
+  goingToScreenSaver and SIGUSR1 (screensaver gone, redraw) on
+  outOfScreenSaver. Elsewhere CrossPoint sleeps the Kindle itself.
 - Sleep/wake (`kindleSleepUntilWake` in HalGPIO.cpp): powerd stays Active
   while cvm is paused, so CrossPoint writes "mem" to /sys/power/state itself;
   soft sleep if refused. Queued power events are dropped before sleeping;
@@ -122,6 +141,15 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   exports `CPK_WIFI_WAS_TURNED_OFF=1`. `WiFi.mode()` and `ESP.restart()` (a
   no-op restart on this port) drive it; `disconnect(wifioff)` does not (the
   firmware uses it to cancel joins).
+- Front light: one light shared with the Kindle. The launcher passes
+  powerd's flIntensity/flMaxIntensity (CPK_KINDLE_LIGHT, _MAX; numbers only);
+  `KindleSettings.cpp` makes them CrossPoint's light at every launch and
+  unsets CPK_KINDLE_LIGHT so the wake restart keeps in-app changes; the
+  launcher does not restore the old level at exit.
+- mDNS: `KindleMdns.cpp` (behind `src/ESPmDNS.h`) answers A queries for
+  `crosspoint.local` on UDP 5353 while the firmware has MDNS begun (file
+  transfer, Calibre); the launcher opens 5353 in the firewall. It logs the
+  name only, never the address.
 - Power log: `KindlePowerLog.cpp`; stock-reader baseline:
   `kual/crosspoint/bin/powerlog.sh`.
 

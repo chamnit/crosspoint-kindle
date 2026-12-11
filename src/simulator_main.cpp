@@ -22,6 +22,7 @@ extern void setup();
 extern void loop();
 extern HalDisplay display;  // defined in main.cpp
 extern std::atomic<bool> quitRequested;
+extern std::atomic<bool> kindleScreensaverUp;  // HalGPIO.cpp
 
 namespace {
 volatile sig_atomic_t redrawRequested = 0;
@@ -29,7 +30,13 @@ volatile sig_atomic_t redrawRequested = 0;
 void onQuitSignal(int) { quitRequested.store(true); }
 // Sent by the launcher when powerd reports the Kindle left its screensaver
 // (the stock UI may have drawn over the panel): repaint the last frame.
-void onRedrawSignal(int) { redrawRequested = 1; }
+void onRedrawSignal(int) {
+  kindleScreensaverUp.store(false);
+  redrawRequested = 1;
+}
+// Sent by the launcher when powerd shows the Kindle screensaver (models where
+// powerd owns sleep): touches are ignored until it is gone.
+void onScreensaverSignal(int) { kindleScreensaverUp.store(true); }
 }  // namespace
 
 int kindleProbe();  // Kindle: KindleProbe.cpp
@@ -42,6 +49,7 @@ int main(int argc, char **argv) {
   signal(SIGINT, onQuitSignal);
   signal(SIGHUP, onQuitSignal);
   signal(SIGUSR1, onRedrawSignal);
+  signal(SIGUSR2, onScreensaverSignal);
   signal(SIGPIPE, SIG_IGN);
 
   SimulatorLifecycle::initProcessArgs(argv);

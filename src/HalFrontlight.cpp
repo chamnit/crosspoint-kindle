@@ -2,18 +2,26 @@
 
 #include <BoardConfig.h>
 
+#include <glob.h>
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
 
 namespace {
-// Kindle: powerd owns the frontlight. Its flIntensity range is 0..24 on the
-// Paperwhite 3. Runs lipc-set-prop in the background so a slider drag never
+// Kindle: powerd owns the frontlight. Its flIntensity range is
+// 0..flMaxIntensity (24 on the PW3 and Scribe), passed by the launcher as
+// CPK_KINDLE_LIGHT_MAX. Runs lipc-set-prop in the background so a slider drag never
 // stalls the UI; skipped under CPK_FAKE_FB (PC test runs).
 void applyKindleFrontlight(bool on, uint8_t percent) {
   static int lastLevel = -1;
-  const int level = on ? std::max(1, (percent * 24 + 50) / 100) : 0;
+  static const int maxLevel = [] {
+    const char* m = std::getenv("CPK_KINDLE_LIGHT_MAX");
+    const long v = m ? std::strtol(m, nullptr, 10) : 0;
+    return v > 0 && v <= 1000 ? static_cast<int>(v) : 24;
+  }();
+  const int level = on ? std::max(1, (percent * maxLevel + 50) / 100) : 0;
   if (level == lastLevel || std::getenv("CPK_FAKE_FB"))
     return;
   lastLevel = level;
@@ -45,6 +53,19 @@ void HalFrontlight::begin(uint8_t brightness, uint8_t warmth, bool on) {
 }
 
 bool HalFrontlight::present() const {
+  // Kindle: some models have no front light (Kindle 8th gen); powerd then has
+  // no flIntensity and there is no /sys/class/backlight entry. Off-device
+  // (CPK_FAKE_FB) keep the light so its UI stays testable.
+  static const bool kindleHasLight = [] {
+    if (std::getenv("CPK_FAKE_FB")) return true;
+    glob_t g{};
+    const bool found = glob("/sys/class/backlight/*", 0, nullptr, &g) == 0 && g.gl_pathc > 0;
+    globfree(&g);
+    if (!found) std::cerr << "[kindle] no front light on this Kindle" << std::endl;
+    return found;
+  }();
+  if (!kindleHasLight)
+    return false;
 #if !defined(SIMULATOR_EEGO_NO_FRONTLIGHT)
   if (BoardConfig::hasI2cFrontlight())
     return true;

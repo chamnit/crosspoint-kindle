@@ -83,28 +83,34 @@ CVM_PID="$(pidof cvm)"
 AWESOME_PID="$(pidof awesome)"
 STATUSBAR_STOPPED=""
 OLD_LIGHT="$(lipc_get com.lab126.powerd flIntensity)"
+LIGHT_MAX="$(lipc_get com.lab126.powerd flMaxIntensity)"
 OLD_WIFI="$(lipc_get com.lab126.cmd wirelessEnable)"
 APP_PID=""
 WATCH_PID=""
+# powerd events to watch. An explicit list, not '*': the cleanup stops the
+# watcher by this command line, and the Kindle itself may run
+# "lipc-wait-event -m com.lab126.powerd *" (seen on the Scribe).
+POWERD_EVENTS="goingToScreenSaver,outOfScreenSaver,exitingScreenSaver,readyToSuspend,suspending,resuming,wakeupFromSuspend"
 
 cleanup() {
     trap - EXIT INT TERM HUP
     echo "== cleanup"
     if [ -n "$WATCH_PID" ]; then
         kill "$WATCH_PID" 2>/dev/null
-        pkill -f "lipc-wait-event -m com.lab126.powerd outOfScreenSaver" 2>/dev/null
+        pkill -f "lipc-wait-event -m com.lab126.powerd $POWERD_EVENTS" 2>/dev/null
     fi
     [ -n "$APP_PID" ] && kill "$APP_PID" 2>/dev/null
     for p in "$HTTP_PORT" "$WS_PORT"; do
         iptables -D INPUT -p tcp --dport "$p" -j ACCEPT 2>/dev/null
     done
     iptables -D INPUT -p udp --dport 8134 -j ACCEPT 2>/dev/null
+    iptables -D INPUT -p udp --dport 5353 -j ACCEPT 2>/dev/null
     lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
     if [ -n "$CPK_WIFI_WAS_TURNED_OFF" ] && [ -n "$OLD_WIFI" ]; then
         lipc-set-prop com.lab126.cmd wirelessEnable "$OLD_WIFI" 2>/dev/null
         echo "Wi-Fi radio restored ($OLD_WIFI)"
     fi
-    [ -n "$OLD_LIGHT" ] && lipc-set-prop com.lab126.powerd flIntensity "$OLD_LIGHT" 2>/dev/null
+    # The light is shared: the Kindle keeps the level CrossPoint left.
     [ -n "$STATUSBAR_STOPPED" ] && start statusbar >/dev/null 2>&1
     [ -n "$AWESOME_PID" ] && kill -CONT "$AWESOME_PID" 2>/dev/null
     lipc-set-prop com.lab126.pillow disableEnablePillow enable 2>/dev/null
@@ -155,22 +161,31 @@ for p in "$HTTP_PORT" "$WS_PORT"; do
     iptables -I INPUT -p tcp --dport "$p" -j ACCEPT 2>/dev/null
 done
 iptables -I INPUT -p udp --dport 8134 -j ACCEPT 2>/dev/null
+# mDNS, so http://crosspoint.local/ finds the transfer page (KindleMdns.cpp).
+iptables -I INPUT -p udp --dport 5353 -j ACCEPT 2>/dev/null
 
 cd "$DATA_DIR" || exit 1
 
-# The Kindle's light level (0..24) before CrossPoint, for CrossPoint's first
-# run (KindleSettings.cpp .kindle-light-1).
-export CPK_KINDLE_LIGHT="$OLD_LIGHT"
+# CrossPoint starts with the Kindle's light (KindleSettings.cpp); only
+# numbers: models without a front light answer with an error text.
+case "$OLD_LIGHT" in ''|*[!0-9]*) ;; *) export CPK_KINDLE_LIGHT="$OLD_LIGHT" ;; esac
+case "$LIGHT_MAX" in ''|*[!0-9]*) ;; *) export CPK_KINDLE_LIGHT_MAX="$LIGHT_MAX" ;; esac
 "$BIN" &
 APP_PID=$!
 echo "started CrossPoint ($APP_PID)"
 
-# After the Kindle wakes from its screensaver, ask CrossPoint to redraw.
+# Log every powerd event (sleep, wake, suspend; to diagnose models whose
+# power button only powerd sees), and after the Kindle wakes from its
+# screensaver ask CrossPoint to redraw.
 if command -v lipc-wait-event >/dev/null 2>&1; then
     (
-        lipc-wait-event -m com.lab126.powerd outOfScreenSaver 2>/dev/null |
-        while read -r _; do
-            kill -USR1 "$APP_PID" 2>/dev/null
+        lipc-wait-event -m com.lab126.powerd "$POWERD_EVENTS" 2>/dev/null |
+        while read -r event args; do
+            echo "[powerd] $event $args"
+            case "$event" in
+                goingToScreenSaver) kill -USR2 "$APP_PID" 2>/dev/null ;;  # ignore touches
+                outOfScreenSaver) kill -USR1 "$APP_PID" 2>/dev/null ;;    # redraw
+            esac
         done
     ) &
     WATCH_PID=$!

@@ -4,8 +4,10 @@
 #
 # Writes /mnt/us/crosspoint/probe.txt (the USB drive's crosspoint/ folder).
 # Copy that file off over USB and attach it to an issue or send it on.
-# Leaves out personal data: only the model part of the serial number is
-# kept, and no Wi-Fi network names or account details are read.
+# Collects no personal data: only the model part of the serial number, no
+# host name, no Wi-Fi network names, addresses or account details, and only
+# the names of running programs (not their command lines, which can carry
+# addresses).
 
 EXT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DATA_DIR="${CPK_DATA_DIR:-/mnt/us/crosspoint}"
@@ -25,7 +27,7 @@ lipc() { printf '%s %s = %s\n' "$1" "$2" "$(lipc-get-prop "$1" "$2" 2>&1 | head 
     echo "extension: $EXT_DIR, version $(cat "$EXT_DIR/VERSION" 2>/dev/null || echo '?')"
 
     section "System"
-    uname -a
+    uname -srvm  # not -a: that includes the network host name
     show /etc/prettyversion.txt /etc/version.txt
     # Model code only (serial prefix); the rest of the serial is left out.
     [ -r /proc/usid ] && echo "serial prefix: $(head -c 6 /proc/usid)"
@@ -92,14 +94,12 @@ lipc() { printf '%s %s = %s\n' "$1" "$2" "$(lipc-get-prop "$1" "$2" 2>&1 | head 
     for p in cvm awesome pillowd powerd blanket lipc-daemon; do
         printf '%s: %s\n' "$p" "$(pidof "$p" 2>/dev/null)"
     done
-    # Every process (pid, name, memory, command line), to find what draws
-    # the Kindle UI on firmware without cvm.
+    # Every process (pid, name, memory), to find what draws the Kindle UI.
+    # Names only: command lines can carry addresses.
     for d in /proc/[0-9]*; do
-        pid="${d#/proc/}"
         [ -r "$d/comm" ] || continue
         rss="$(awk '/^VmRSS/ {print $2}' "$d/status" 2>/dev/null)"
-        cmd="$(tr '\0' ' ' <"$d/cmdline" 2>/dev/null | cut -c1-120)"
-        printf '%6s %-16s %7s kB  %s\n' "$pid" "$(cat "$d/comm" 2>/dev/null)" "${rss:--}" "$cmd"
+        printf '%6s %-16s %7s kB\n' "${d#/proc/}" "$(cat "$d/comm" 2>/dev/null)" "${rss:--}"
     done
     # Which processes hold the touchscreen and framebuffer open.
     for d in /proc/[0-9]*; do

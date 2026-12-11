@@ -42,6 +42,42 @@ back to the Library overlapped the cvm pause. Fixed by running scriptlet
 launches in the foreground. The light was off while CrossPoint ran: its own
 light setting starts off; now the first run starts from the Kindle's level.
 
+## Paperwhite 2: second report (v0.2.1/v0.3.0)
+
+Starts and exits cleanly (the scriptlet "Application Error" is gone), but
+the front light went off while CrossPoint ran and came back at exit:
+CrossPoint applied its own saved light setting (off), and v0.2.1 copied the
+Kindle's level only on the first run after updating. Since then the light
+is shared on every launch (KindleSettings.cpp, CPK_KINDLE_LIGHT /
+CPK_KINDLE_LIGHT_MAX) and the launcher no longer restores the old level.
+
+## Kindle (8th gen, 2016, "Basic 2", Eanab/Heisenberg): first report
+
+From issue #5 (firmware 5.16.2.1.1, KUAL, v0.3.0): starts, touch, Back,
+reading, images and Wi-Fi transfer by IP work. FBInk: "Basic 2", 600 x 800,
+167 ppi, i.MX6 SoloLite, `mxc_epdc_fb`, stride 608, rota 3; default zoom 100%.
+
+- Only one input device: `zforce2` multitouch (x 0..599, y 0..799). **No
+  power button device**: powerd reads the button from the PMIC (bd7181x), so
+  "Sleep button doesn't do anything" (log: `no power key device found`; the
+  launcher's preventScreenSaver had turned powerd's handling off). Since
+  then: with no power key device, CrossPoint sets preventScreenSaver 0 so
+  powerd's own screensaver and sleep run; the launcher's outOfScreenSaver
+  watcher makes CrossPoint redraw on wake, and it now logs every powerd
+  event (`[powerd] ...`) to confirm this on the device. powerd then owns
+  all sleep on this model: the cover too (CrossPoint stops polling the hall
+  sensor, which powerd also watches), CrossPoint's auto-sleep presses
+  powerd's virtual button (`powerButton`), CrossPoint resets powerd's idle
+  timer (`touchScreenSaverTimeout`) while touched, since it grabs the
+  touchscreen, and ignores touches between goingToScreenSaver (SIGUSR2) and
+  outOfScreenSaver (SIGUSR1).
+- No front light (no `/sys/class/backlight`, powerd has no flIntensity):
+  the light controls are now hidden.
+- Battery `bd7181x_bat`; cover `/sys/devices/platform/heisenberg_hall.0/hall_detect` (no cover to test).
+- `crosspoint.local` did not resolve: the port's mDNS (`src/ESPmDNS.h`) was
+  the simulator's no-op, on every Kindle. Now a small responder
+  (`src/KindleMdns.cpp`, v0.3.1).
+
 ## Scribe: changes made for it
 
 - Panel size from FBInk at startup (`KindleScreen` `panelSize`); the

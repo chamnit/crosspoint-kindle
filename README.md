@@ -18,7 +18,7 @@ mouse and keyboard with the Kindle's e-ink screen, touchscreen, power button
 and cover sensor. Then it cross-compiles everything into one static ARM
 binary, the same for every supported Kindle.
 
-**Current version: v0.3.0.** See also [Known limitations](#known-limitations).
+**Current version: v0.3.1.** See also [Known limitations](#known-limitations).
 
 ## Test status
 
@@ -28,7 +28,8 @@ Kept up to date from test reports.
 | --- | --- | --- |
 | Paperwhite 3 (7th gen, 2015) | ✅ Works | Firmware 5.x, KUAL |
 | Scribe (1st gen, 2022) | ✅ Works | Firmware 5.19.4, Library scriptlet. The pen is not used yet |
-| Paperwhite 2 (6th gen, 2013) | ❔ Untested | Expected to work |
+| Kindle (8th gen, 2016) | ⚠️ Mostly works | Firmware 5.16.2.1.1, KUAL. Reading, touch, images and Wi-Fi transfer work (by IP address; `crosspoint.local` works from v0.3.1). The power button did nothing in v0.3.0; from v0.3.1 the button and the cover use the Kindle's own sleep (its screensaver), not yet confirmed on the device. No front light on this model |
+| Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. The light went off while CrossPoint ran; the next version shares the Kindle's light. Sleep, cover and Wi-Fi not yet reported |
 | Any other Kindle | ❔ Untested | May work: screen size, touch and paths are detected at startup |
 
 Facts per model are in [docs/models.md](docs/models.md).
@@ -49,6 +50,12 @@ CrossPoint, a checklist of what worked, and these two files from the
    Library (delete it again afterwards if you like). It only reads facts
    about the device and changes nothing. It keeps only the model part of the
    serial number.
+
+Neither file records personal data (from v0.3.1): CrossPoint leaves Wi-Fi
+network names, IP and MAC addresses, host names, user names and login
+tokens out of its log (you see `<network>`, `<ip>`, `<user>` and so on in
+their place), and the probe does not collect them. Issues are public, so
+look the files over before attaching them anyway.
 
 Photos of anything that looks wrong help too. If CrossPoint gets stuck, hold
 the power button for about 40 seconds to restart the Kindle.

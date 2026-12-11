@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.3.1 (2026-12-11)
+
+Privacy, and fixes from the Kindle 8th gen and Paperwhite 2 reports.
+
+- Privacy: `crosspoint.log` and the probe's `probe.txt`, which people
+  attach to public bug reports, no longer record personal data. The
+  firmware's own log lines named Wi-Fi networks, the IP address, the
+  router's BSSID, the mDNS host name, the sync user name, and URLs with
+  logins or tokens; CrossPoint now leaves those values out before writing a
+  line (`src/KindlePrivacy.cpp`, unit-tested). Includes the sync user name
+  and the names users give their OPDS catalogs; checked end to end with a
+  test sync account. The probe no longer collects
+  the host name or program command lines. The device report form says so.
+- Kindle (8th gen) report: its power button is not an input device (only
+  powerd sees it), so it did nothing. On such models the Kindle's powerd
+  now owns sleep: the power button and the cover show the Kindle's
+  screensaver and sleep, and CrossPoint redraws on wake; CrossPoint's own
+  auto-sleep asks powerd to sleep; CrossPoint resets powerd's idle timer
+  while it is used, so the screensaver does not appear mid-read; and taps
+  on the screensaver are ignored. The launcher logs every powerd event.
+  The PW3 and Scribe keep CrossPoint's own sleep.
+- Light controls are hidden on Kindles without a front light.
+- `http://crosspoint.local/` reaches the Wi-Fi file transfer page (Kindle
+  8th gen report): a small mDNS responder (`src/KindleMdns.cpp`) replaces
+  the simulator's no-op and answers for the name while the transfer page
+  is open; the launcher opens UDP 5353 in the firewall. Tested with unicast
+  and multicast queries, native and as the ARM build under qemu.
+- One front light, shared with the Kindle (Paperwhite 2 report: the light
+  went off while CrossPoint ran). Every launch now starts with the Kindle's
+  own light, on or off, at the same brightness (scaled by powerd's
+  flMaxIntensity), and the Kindle keeps CrossPoint's light at exit, so
+  changes made in CrossPoint carry over. Replaces the one-time copy from
+  v0.2.1.
+
 ## v0.3.0 (2026-12-02)
 
 CrossPoint 2.1 (release candidate) underneath, and a tidier Library.
