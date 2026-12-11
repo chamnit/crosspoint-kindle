@@ -97,7 +97,7 @@ cleanup() {
     echo "== cleanup"
     if [ -n "$WATCH_PID" ]; then
         kill "$WATCH_PID" 2>/dev/null
-        pkill -f "lipc-wait-event -m com.lab126.powerd $POWERD_EVENTS" 2>/dev/null
+        pkill -f "lipc-wait-event com.lab126.powerd $POWERD_EVENTS" 2>/dev/null
     fi
     [ -n "$APP_PID" ] && kill "$APP_PID" 2>/dev/null
     for p in "$HTTP_PORT" "$WS_PORT"; do
@@ -132,18 +132,65 @@ if [ -f /etc/upstart/statusbar.conf ] && stop statusbar >/dev/null 2>&1; then
     echo "stopped statusbar job"
 fi
 sleep 1
-if [ -n "$AWESOME_PID" ]; then
-    kill -STOP "$AWESOME_PID"
-    echo "paused awesome ($AWESOME_PID)"
+# Does any input device report KEY_POWER (116)? Read from the "B: KEY="
+# bitmaps in /proc/bus/input/devices: hex words, the rightmost holding keys
+# 0 and up. Checked as both 32-bit (word 3, bit 20) and 64-bit (word 1,
+# bit 52) words, so a misread never takes the pause away from a model with
+# a power key (PW3, Scribe).
+has_power_key() {
+    awk '
+        function bit(w, n,   d) {   # bit n of hex word w
+            while (length(w) < 16) w = "0" w
+            d = index("0123456789abcdef", tolower(substr(w, 16 - int(n / 4), 1))) - 1
+            if (d < 0) return 0
+            return int(d / (2 ^ (n % 4))) % 2
+        }
+        /^B: KEY=/ {
+            n = split(substr($0, 8), w, " ")
+            if (n >= 4 && bit(w[n - 3], 20)) found = 1
+            if (n >= 2 && length(w[n - 1]) > 8 && bit(w[n - 1], 52)) found = 1
+        }
+        END { exit found ? 0 : 1 }
+    ' /proc/bus/input/devices 2>/dev/null
+}
+# Kindle 8th gen: no input device has the power key, and its presses reach
+# powerd only through the framework. Leave cvm running there, so the button
+# and the cover work (CrossPoint then shows its own sleep screen).
+if [ -z "$CPK_PAUSE_KINDLE_UI" ] && [ -n "$CVM_PID" ] && [ -r /proc/bus/input/devices ] &&
+   ! has_power_key; then
+    CPK_PAUSE_KINDLE_UI=wm
+    echo "no power key device: framework left running for powerd"
 fi
-if [ -n "$CVM_PID" ]; then
-    kill -STOP "$CVM_PID"
-    echo "paused cvm ($CVM_PID)"
+# CPK_PAUSE_KINDLE_UI=0 (crosspoint.conf) leaves the window manager and the
+# framework running. On the Kindle 8th gen the power button reaches powerd
+# only through the framework: with cvm paused, presses changed nothing
+# (powerd stayed Active, no events). CrossPoint still holds the touchscreen,
+# and the status bar and pillow stay off, so the Kindle UI stays hidden.
+if [ "$CPK_PAUSE_KINDLE_UI" = "0" ]; then
+    echo "Kindle UI left running (CPK_PAUSE_KINDLE_UI=0)"
+    AWESOME_PID=""
+    CVM_PID=""
+elif [ "$CPK_PAUSE_KINDLE_UI" = "wm" ]; then
+    # Only the window manager: the framework keeps relaying the power button.
+    CVM_PID=""
+    if [ -n "$AWESOME_PID" ]; then
+        kill -STOP "$AWESOME_PID"
+        echo "paused awesome ($AWESOME_PID); framework left running (CPK_PAUSE_KINDLE_UI=wm)"
+    fi
 else
-    # Firmware 5.16+ (e.g. the Scribe) has no cvm: its UI (KPPMainApp) draws
-    # through Xorg and awesome, which is paused above, as KOReader does. The
-    # pen's ink handler is kept out by CrossPoint holding the pen devices.
-    echo "no cvm (newer firmware); the paused window manager keeps the UI off the screen"
+    if [ -n "$AWESOME_PID" ]; then
+        kill -STOP "$AWESOME_PID"
+        echo "paused awesome ($AWESOME_PID)"
+    fi
+    if [ -n "$CVM_PID" ]; then
+        kill -STOP "$CVM_PID"
+        echo "paused cvm ($CVM_PID)"
+    else
+        # Firmware 5.16+ (e.g. the Scribe) has no cvm: its UI (KPPMainApp) draws
+        # through Xorg and awesome, which is paused above, as KOReader does. The
+        # pen's ink handler is kept out by CrossPoint holding the pen devices.
+        echo "no cvm (newer firmware); the paused window manager keeps the UI off the screen"
+    fi
 fi
 lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
 
@@ -177,18 +224,48 @@ echo "started CrossPoint ($APP_PID)"
 # Log every powerd event (sleep, wake, suspend; to diagnose models whose
 # power button only powerd sees), and after the Kindle wakes from its
 # screensaver ask CrossPoint to redraw.
+# One lipc-wait-event per event, not one long-running "-m" listener: piped,
+# its output sits in a stdio buffer, so events never reached this loop
+# (Kindle 8th gen: no powerd line in the log across real suspends). A
+# process that exits after each event flushes it.
+
 if command -v lipc-wait-event >/dev/null 2>&1; then
     (
-        lipc-wait-event -m com.lab126.powerd "$POWERD_EVENTS" 2>/dev/null |
-        while read -r event args; do
-            echo "[powerd] $event $args"
+        while kill -0 "$APP_PID" 2>/dev/null; do
+            line="$(lipc-wait-event com.lab126.powerd "$POWERD_EVENTS" 2>/tmp/crosspoint-lipc-wait.err)"
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+                fails=$((${fails:-0} + 1))
+                [ "$fails" -le 3 ] && echo "[powerd] watcher: lipc-wait-event exit $rc: $(head -c 200 /tmp/crosspoint-lipc-wait.err)"
+                sleep 1
+                continue
+            fi
+            set -- $line
+            event="$1"
+            [ -n "$event" ] || continue
+            shift
+            echo "[powerd] $(date +%H:%M:%S) $event $*"
             case "$event" in
-                goingToScreenSaver) kill -USR2 "$APP_PID" 2>/dev/null ;;  # ignore touches
-                outOfScreenSaver) kill -USR1 "$APP_PID" 2>/dev/null ;;    # redraw
+                goingToScreenSaver)
+                    # CrossPoint shows its own sleep screen (HalGPIO.cpp)
+                    kill -USR2 "$APP_PID" 2>/dev/null
+                    ;;
+                outOfScreenSaver)
+                    kill -USR1 "$APP_PID" 2>/dev/null   # redraw
+                    # The running Kindle UI repaints itself after waking and
+                    # can land over part of the page: redraw again after it.
+                    if [ -z "$CVM_PID" ]; then
+                        ( sleep 1; kill -USR1 "$APP_PID" 2>/dev/null
+                          sleep 2; kill -USR1 "$APP_PID" 2>/dev/null ) &
+                    fi
+                    ;;
             esac
         done
     ) &
     WATCH_PID=$!
+    echo "powerd watcher started"
+else
+    echo "lipc-wait-event not found: no powerd watcher"
 fi
 
 wait "$APP_PID"

@@ -60,7 +60,8 @@ int main(int argc, char **argv) {
     loop();
     if (redrawRequested) {
       redrawRequested = 0;
-      kindle_screen::redrawLast();
+      if (kindle_screen::redrawLast())
+        std::fprintf(stderr, "[kindle] redrawn: another program drew on the panel\n");
     }
     // Short pause between frames, like the desktop simulator. Input is
     // polled non-blocking from loop(); when idle, the patched main loop

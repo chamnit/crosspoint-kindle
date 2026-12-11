@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+Kindle (8th gen): the power button now works, with CrossPoint's own sleep screen.
+
+- On a Kindle whose power button is not an input device (8th gen), the
+  button reaches powerd only through the Kindle framework (cvm), which the
+  launcher paused, so presses did nothing (seen on the device: powerd stayed
+  Active and sent no events). The launcher now detects this (no input device
+  reports KEY_POWER in `/proc/bus/input/devices`) and pauses only the window
+  manager, leaving cvm running. `CPK_PAUSE_KINDLE_UI` in `crosspoint.conf`
+  overrides the choice: `wm` (window manager only), `0` (nothing), unset
+  (automatic). The PW3, PW2 with a power key and Scribe keep the full pause.
+- Pressing the button (or closing the cover) shows CrossPoint's own sleep
+  screen, following its sleep-screen setting (book cover, default, custom),
+  instead of the Kindle's lock screen: powerd's goingToScreenSaver is turned
+  into a power press, and CrossPoint then sleeps through powerd. If the
+  Kindle wakes before the sleep screen is drawn, CrossPoint does not put it
+  back to sleep.
+- The launcher's powerd watcher never reported an event: piped, a long-
+  running `lipc-wait-event -m` kept its output in a stdio buffer. It now
+  runs one `lipc-wait-event` per event.
+- Fewer flashes around sleep and wake: CrossPoint repaints its last frame
+  only when another program drew on the framebuffer (it compares the two).
+- Builds on macOS: the repository root is no longer on the include path,
+  where the case-insensitive filesystem found `VERSION` for `<version>`.
+
 ## v0.3.1 (2026-12-11)
 
 Privacy, and fixes from the Kindle 8th gen and Paperwhite 2 reports.

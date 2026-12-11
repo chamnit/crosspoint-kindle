@@ -129,7 +129,15 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   list, never '*': the Kindle may run its own '*' watcher, and cleanup pkills
   ours by command line) logs `[powerd]` events and sends SIGUSR2 on
   goingToScreenSaver and SIGUSR1 (screensaver gone, redraw) on
-  outOfScreenSaver. Elsewhere CrossPoint sleeps the Kindle itself.
+  outOfScreenSaver (one `lipc-wait-event` per event: piped, `-m` buffered
+  its output). There the button reaches powerd only through cvm, so the
+  launcher pauses only awesome (`CPK_PAUSE_KINDLE_UI=wm`, chosen when no
+  input device has KEY_POWER; `0` = pause nothing). goingToScreenSaver is
+  turned into a power press (`pollKindleScreensaver`), so CrossPoint's own
+  sleep screen shows; `powerdSleepUntilWake` then does not press powerd's
+  button again. `redrawLast()` repaints only if the framebuffer no longer
+  holds CrossPoint's last frame (each repaint is a full flash). Elsewhere
+  CrossPoint sleeps the Kindle itself.
 - Sleep/wake (`kindleSleepUntilWake` in HalGPIO.cpp): powerd stays Active
   while cvm is paused, so CrossPoint writes "mem" to /sys/power/state itself;
   soft sleep if refused. Queued power events are dropped before sleeping;
