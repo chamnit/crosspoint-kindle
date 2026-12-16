@@ -147,11 +147,22 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   sends rename, new folder and move as multipart form data, and the port's
   web server read multipart text fields only on the upload route (400
   "Missing path or new name"). Fixed for all models.
-- The attached probe.txt and logs could not be read from the session
-  (GitHub attachments); the facts above come from the issue text. Not yet
-  confirmed: that this Kindle has a `/sys/class/backlight` entry (the
-  assumed cause of the light controls), and that the reported "crash" was
-  the failed rename and not CrossPoint stopping (`crosspoint_log2.txt`).
+- Probe and logs (uploaded later) confirm both causes:
+  - `/sys/class/backlight/max77696-bl` exists (max_brightness 4095), while
+    powerd answers `lipcErrNoSuchProperty` for flIntensity and
+    flMaxIntensity. The launcher's new check sets `CPK_KINDLE_NO_LIGHT=1`.
+  - The "crash" was the failed rename: `POST /rename` logged no result
+    (the missing-argument 400 is not logged), and CrossPoint kept running;
+    the user left the transfer page 16 s later.
+- Device: Freescale i.MX6SoloLite (Wario board, Bourbon), firmware 5.12.2.2,
+  kernel 3.0.35, 600x800 at 167 dpi, 8 bpp, rota 3; 254 MB RAM. Power key
+  `event0` (`max77696-onkey`), touch `event1` (`zforce2`, multitouch
+  0..599 x 0..799). Battery `max77696-battery`. A `wario_hall0/hall_detect`
+  file exists (reads 0) though the reporter says there is no cover sensor.
+  cvm and awesome both run; the launcher pauses both (power key found).
+- Also seen: a 3300x2550 PNG did not open (firmware limit of 8 megapixels per
+  image, the same on the ESP32); the CPU ran at 50-65% while the Wi-Fi page
+  was open (2% when idle).
 
 ## Regression check on the PW3 and Scribe (build 097536b)
 
