@@ -40,6 +40,8 @@ bool hasPowerKey();
 // Blocks until the touchscreen or power key has an event to read, or
 // timeoutMs pass (a signal also ends the wait). Events are left queued.
 void waitForInput(int timeoutMs);
+// The same, also ending when extraFd (if >= 0) becomes readable.
+void waitForInputOr(int extraFd, int timeoutMs);
 // Releases the grab so the Kindle UI gets touches again.
 void end();
 

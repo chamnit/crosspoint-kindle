@@ -253,6 +253,7 @@ Remove the `#` to turn one on.
 | `CPK_TOUCH_SWAP_XY`, `CPK_TOUCH_MIRROR_X`, `CPK_TOUCH_MIRROR_Y` | from FBInk | Manual touch fixes. Not needed on the PW3. |
 | `CPK_TOUCH_DEVICE` | auto | Force a touchscreen device, e.g. `/dev/input/event1`. |
 | `CPK_DEBUG_TOUCH` | off | `1` logs every touch release. |
+| `CPK_SERVER_WAIT_MS` | `50` | Longest pause of the main loop while the Wi-Fi transfer or Calibre page is open; it wakes at once for requests and touches. `0` restores the stock busy loop (much more CPU). |
 | `CPK_START_TIMEOUT` | `45` | Seconds to wait for CrossPoint's first screen. If nothing shows by then, the launcher stops it and gives the Kindle UI back. `0` waits forever. |
 | `CROSSPOINT_SIM_HTTP_PORT` | `80` | File transfer port (WebSocket uses the next one). |
 

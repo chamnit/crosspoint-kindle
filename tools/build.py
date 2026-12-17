@@ -104,6 +104,7 @@ SOURCE_PATCHES = {
         ("\nvoid enterDeepSleep(bool fromTimeout = false) {",
          "\nvoid kindleApplySettingsDefaultsOnce();  // Kindle HAL (KindleSettings.cpp)\n"
          "void kindleIdleWait();  // Kindle HAL (HalGPIO.cpp)\n"
+         "void kindleServerWait();  // Kindle HAL (HalGPIO.cpp)\n"
          "void enterDeepSleep(bool fromTimeout = false) {"),
         # Idle (3 s without input): instead of waking every 10 ms to look for
         # a button, block until the touchscreen or power key has an event, or
@@ -114,6 +115,15 @@ SOURCE_PATCHES = {
          "        if (gpio.rawInputActive()) break;\n"
          "      }\n",
          "      kindleIdleWait();\n"),
+        # "No delay" branch: while a web server runs (file transfer,
+        # Calibre), wait for its threads to queue work, for input, or 50 ms
+        # instead of spinning (each pass runs handleClient() 80-500 times;
+        # the Kindle 7th gen spent 50-65% CPU on the idle transfer page).
+        # Other no-delay activities keep yield() (src/KindleWake.h).
+        ("    powerManager.setPowerSaving(false);  // Make sure we're at full performance when skipLoopDelay is requested\n"
+         "    yield();                             // Give FreeRTOS a chance to run tasks, but return immediately\n",
+         "    powerManager.setPowerSaving(false);  // Make sure we're at full performance when skipLoopDelay is requested\n"
+         "    kindleServerWait();                  // Kindle: wait for server work or input (HalGPIO.cpp)\n"),
     ],
     # Kindle reader touch layout. Swipes work as in stock CrossPoint (sideways
     # = pages, bottom-edge up = menu). Taps; strips are 1/12 of the height:

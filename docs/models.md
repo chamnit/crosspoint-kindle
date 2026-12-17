@@ -162,7 +162,8 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   cvm and awesome both run; the launcher pauses both (power key found).
 - Also seen: a 3300x2550 PNG did not open (firmware limit of 8 megapixels per
   image, the same on the ESP32); the CPU ran at 50-65% while the Wi-Fi page
-  was open (2% when idle).
+  was open (2% when idle): the main loop spun through handleClient(). Fixed
+  in v0.3.2 (`kindleServerWait`); under qemu 54% -> 3%.
 
 ## Regression check on the PW3 and Scribe (build 097536b)
 

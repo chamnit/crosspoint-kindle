@@ -50,6 +50,14 @@ without a light.
 - Kindles without a front light (Kindle 7th gen, issue #9) no longer show
   light controls when the Kindle still has a `/sys/class/backlight` entry:
   the launcher asks powerd, and no positive `flMaxIntensity` means no light.
+- Much less CPU (and battery) with the Wi-Fi transfer or Calibre page open:
+  50-65% of the CPU on the Kindle 7th gen, about 3% under test now. The
+  firmware asks its main loop never to pause there, and each pass checks the
+  web server hundreds of times; on the Kindle the server already reads the
+  network on its own threads. The main loop now sleeps until those threads
+  queue a request or WebSocket message, a touch arrives, or 50 ms pass
+  (`CPK_SERVER_WAIT_MS`, `0` = the old behaviour). Page loads, uploads and
+  Calibre discovery are as fast as before.
 
 ## v0.3.1 (2026-12-11)
 

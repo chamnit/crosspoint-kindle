@@ -34,7 +34,7 @@ flags. It compiles from `build/fw`, a hard-link mirror of the firmware in
 which only `SOURCE_PATCHES` files are edited copies (headers included); the
 firmware checkout is never modified. Each patch carries its reason. They
 cover: board tag; Home menu "Exit CrossPoint..." (with confirmation); one-time
-Kindle steps after settings load and the idle wait (`main.cpp`); reader touch
+Kindle steps after settings load, the idle wait and the server wait (`main.cpp`); reader touch
 zones and always-on page taps (`ReaderUtils.h`); light tap and screen tracking
 (`ActivityManager.cpp`); hidden Kindle/jailbreak folders (`LibraryBuilder.cpp`,
 `FileBrowserActivity.cpp`, kept in step, plus the `.kindle-library-N` marker in
@@ -170,7 +170,11 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   Basic has a backlight sysfs entry but no light).
 - Web server (`src/WebServer.cpp`, from the simulator): multipart text
   fields are arguments on every route; the web page sends rename, mkdir and
-  move as FormData.
+  move as FormData. Its worker and the WebSocket threads call
+  `kindle_wake::notify()` after queueing work (`KindleWake.h`); the patched
+  main loop's skipLoopDelay branch calls `kindleServerWait()`, which sleeps
+  on that eventfd and the input fds (50 ms cap, `CPK_SERVER_WAIT_MS`) only
+  while a web server runs. Other skipLoopDelay activities keep yield().
 - mDNS: `KindleMdns.cpp` (behind `src/ESPmDNS.h`) answers A queries for
   `crosspoint.local` on UDP 5353 while the firmware has MDNS begun (file
   transfer, Calibre); the launcher opens 5353 in the firewall. It logs the

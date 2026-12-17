@@ -387,11 +387,14 @@ bool waitForPowerPress(int timeoutMs) {
   return false;
 }
 
-void waitForInput(int timeoutMs) {
-  pollfd fds[2];
+void waitForInput(int timeoutMs) { waitForInputOr(-1, timeoutMs); }
+
+void waitForInputOr(int extraFd, int timeoutMs) {
+  pollfd fds[3];
   int n = 0;
   if (fd >= 0) fds[n++] = {fd, POLLIN, 0};
   if (keyFd >= 0) fds[n++] = {keyFd, POLLIN, 0};
+  if (extraFd >= 0) fds[n++] = {extraFd, POLLIN, 0};
   if (n == 0) {
     usleep(static_cast<useconds_t>(timeoutMs) * 1000);
     return;

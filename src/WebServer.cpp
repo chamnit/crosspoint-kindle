@@ -1,6 +1,7 @@
 #include "WebServer.h"
 
 #include "SimulatorNetworkPorts.h"
+#include "KindleWake.h"
 #include <Logging.h>
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -582,10 +583,14 @@ void WebServer::begin() {
         ::close(client);
         continue;
       }
-      std::lock_guard<std::mutex> lock(impl_->queueMutex);
-      impl_->queue.push_back(std::move(request));
+      {
+        std::lock_guard<std::mutex> lock(impl_->queueMutex);
+        impl_->queue.push_back(std::move(request));
+      }
+      kindle_wake::notify();  // Kindle: wake the main loop (KindleWake.h)
     }
   });
+  kindle_wake::serverStarted();
   LOG_DBG("WEB", "[SIM] WebServer running at http://127.0.0.1:%d/",
           impl_->port);
 }
@@ -797,8 +802,10 @@ void WebServer::stop() {
     ::close(impl_->fd);
     impl_->fd = -1;
   }
-  if (impl_->worker.joinable())
+  if (impl_->worker.joinable()) {
     impl_->worker.join();
+    kindle_wake::serverStopped();
+  }
   std::lock_guard<std::mutex> lock(impl_->queueMutex);
   for (const auto &request : impl_->queue)
     ::close(request.client);

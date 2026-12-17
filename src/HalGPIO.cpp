@@ -20,6 +20,7 @@
 #include "KindlePowerLog.h"
 #include "KindleScreen.h"
 #include "KindleSdlCompat.h"
+#include "KindleWake.h"
 
 #include <algorithm>
 #include <atomic>
@@ -948,6 +949,27 @@ void kindleIdleWait() {
     return;
   }
   kindle_input::waitForInput(waitMs);
+}
+
+// Kindle: the main loop's "no delay" branch (skipLoopDelay). While a web
+// server runs, wait for its threads to queue work, for input, or for
+// CPK_SERVER_WAIT_MS (50) instead of spinning; see KindleWake.h. Other
+// activities that skip the delay (book layout in the background, downloads)
+// keep the stock yield(). Returns at once while input is in flight.
+void kindleServerWait() {
+  static const int waitMs = [] {
+    const char *v = std::getenv("CPK_SERVER_WAIT_MS");
+    const int ms = v && *v ? std::atoi(v) : 50;
+    return ms < 0 ? 0 : ms;
+  }();
+  const bool busy = gpio.rawInputActive() || powerReleasePending || coverPressPending ||
+                    backPending;
+  if (waitMs == 0 || busy || !kindle_wake::serverRunning()) {
+    yield();
+    return;
+  }
+  kindle_input::waitForInputOr(kindle_wake::fd(), waitMs);
+  kindle_wake::drain();
 }
 
 void kindleRadioOffForRestart() { kindle_net::setRadio(false); }

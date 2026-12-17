@@ -1,6 +1,7 @@
 #include "WebSocketsServer.h"
 
 #include "SimulatorNetworkPorts.h"
+#include "KindleWake.h"
 #include <Logging.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -310,8 +311,11 @@ struct WebSocketsServer::Impl {
   }
 
   void pushEvent(Event event) {
-    std::lock_guard<std::mutex> lock(eventsMutex);
-    pendingEvents.push_back(std::move(event));
+    {
+      std::lock_guard<std::mutex> lock(eventsMutex);
+      pendingEvents.push_back(std::move(event));
+    }
+    kindle_wake::notify();  // Kindle: wake the main loop (KindleWake.h)
   }
 
   std::vector<Event> drainEvents() {
