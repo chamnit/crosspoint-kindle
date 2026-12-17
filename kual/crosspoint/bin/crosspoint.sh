@@ -55,7 +55,9 @@ fi
 
 mkdir -p "$DATA_DIR"
 [ -f "$LOG" ] && mv -f "$LOG" "$LOG.old"
-exec >"$LOG" 2>&1
+# Append mode: CrossPoint appends to the same file through its own descriptor
+# once its start-up log moves here (KindleStartLog.cpp).
+exec >>"$LOG" 2>&1
 echo "== CrossPoint for Kindle, $(date)"
 cat /proc/version 2>/dev/null
 
@@ -99,7 +101,9 @@ cleanup() {
     # Kindle UI paused.
     trap '' INT TERM HUP
     trap - EXIT
-    echo "== cleanup"
+    # Give the Kindle UI back first and write to the log (on /mnt/us) only
+    # afterwards: if writes to /mnt/us hang (issue #10, Paperwhite 4), a log
+    # line here would keep the Kindle UI paused.
     if [ -n "$WATCH_PID" ]; then
         kill "$WATCH_PID" 2>/dev/null
         pkill -f "lipc-wait-event com.lab126.powerd $POWERD_EVENTS" 2>/dev/null
@@ -113,7 +117,6 @@ cleanup() {
     lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
     if [ -n "$CPK_WIFI_WAS_TURNED_OFF" ] && [ -n "$OLD_WIFI" ]; then
         lipc-set-prop com.lab126.cmd wirelessEnable "$OLD_WIFI" 2>/dev/null
-        echo "Wi-Fi radio restored ($OLD_WIFI)"
     fi
     # The light is shared: the Kindle keeps the level CrossPoint left.
     [ -n "$STATUSBAR_STOPPED" ] && start statusbar >/dev/null 2>&1
@@ -123,6 +126,14 @@ cleanup() {
     # Make the Kindle UI repaint the whole screen over our last frame.
     sleep 1
     lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home 2>/dev/null
+    echo "== cleanup"
+    [ -n "$CPK_WIFI_WAS_TURNED_OFF" ] && [ -n "$OLD_WIFI" ] && echo "Wi-Fi radio restored ($OLD_WIFI)"
+    # Start-up lines CrossPoint never moved to this log (no first frame).
+    if [ -s "$START_LOG" ]; then
+        echo "-- start-up log (from $START_LOG):"
+        cat "$START_LOG"
+    fi
+    [ -s "$WATCHDOG_REPORT" ] && cat "$WATCHDOG_REPORT"
     echo "== done"
 }
 trap cleanup EXIT
@@ -230,29 +241,61 @@ if command -v lipc-get-prop >/dev/null 2>&1; then
         ''|*[!0-9]*|0) export CPK_KINDLE_NO_LIGHT=1; echo "no front light (powerd has no flMaxIntensity)" ;;
     esac
 fi
-"$BIN" &
+# Start-up output goes to RAM (/tmp) until the first frame; CrossPoint then
+# moves it to $LOG (KindleStartLog.cpp). See issue #10.
+START_LOG=/tmp/crosspoint-start.log
+WATCHDOG_REPORT=/tmp/crosspoint-watchdog.txt
+rm -f "$START_LOG" "$WATCHDOG_REPORT"
+export CPK_LOG_FILE="$LOG" CPK_START_LOG="$START_LOG"
+"$BIN" >"$START_LOG" 2>&1 &
 APP_PID=$!
 echo "started CrossPoint ($APP_PID)"
 
 # Start-up watchdog: if CrossPoint has not shown its first frame within
 # CPK_START_TIMEOUT seconds (default 45), give up and give the Kindle UI
 # back, so a start-up that hangs never leaves a frozen screen (issue #10:
-# Paperwhite 4, stuck during input setup). It signals this script, not only
-# CrossPoint: a process stuck in the kernel may not die, and the cleanup must
-# run anyway. 0 turns it off.
+# Paperwhite 4). It touches only /tmp and /proc until the UI is back: on the
+# PW4 writes to /mnt/us seemed to hang, and v0.3.2's watchdog, which read and
+# wrote the log there, hung with them. It records where CrossPoint's threads
+# wait (kernel stacks; folder names only, no file names) in $WATCHDOG_REPORT
+# and the kernel log (dmesg), stops CrossPoint, then signals this script: a
+# process stuck in the kernel may not die, and the cleanup must run anyway.
+# The first frame is shown once the line is in the start-up log, or once
+# CrossPoint has moved that log to $LOG (then it is gone). 0 turns it off.
 START_TIMEOUT="${CPK_START_TIMEOUT:-45}"
 case "$START_TIMEOUT" in ''|*[!0-9]*) START_TIMEOUT=45 ;; esac
 LAUNCHER_PID=$$
+watchdog_report() {
+    echo "== watchdog: no first frame after $START_TIMEOUT s; CrossPoint threads:"
+    for t in /proc/"$APP_PID"/task/*; do
+        [ -d "$t" ] || continue
+        echo "-- thread ${t##*/} $(cat "$t/comm" 2>/dev/null): $(grep '^State' "$t/status" 2>/dev/null | tr -s '\t' ' ') wchan=$(cat "$t/wchan" 2>/dev/null)"
+        cat "$t/stack" 2>/dev/null
+    done
+    echo "-- open files (folders only):"
+    for f in /proc/"$APP_PID"/fd/*; do
+        p="$(readlink "$f" 2>/dev/null)"
+        case "$p" in /*/*) echo "  ${f##*/} -> ${p%/*}/" ;; *) echo "  ${f##*/} -> $p" ;; esac
+    done
+    echo "-- mounts of /mnt/us and /tmp:"
+    grep -E ' /mnt/(us|base-us) | /tmp ' /proc/mounts 2>/dev/null
+}
 if [ "$START_TIMEOUT" -gt 0 ]; then
     (
         n=0
         while [ "$n" -lt "$START_TIMEOUT" ]; do
             sleep 1
             kill -0 "$APP_PID" 2>/dev/null || exit 0
-            grep -q '^\[kindle\] first frame shown' "$LOG" 2>/dev/null && exit 0
+            [ -e "$START_LOG" ] || exit 0
+            grep -q '^\[kindle\] first frame shown' "$START_LOG" 2>/dev/null && exit 0
             n=$((n + 1))
         done
-        echo "CrossPoint showed nothing after $START_TIMEOUT s: stopping it and restoring the Kindle UI"
+        watchdog_report >"$WATCHDOG_REPORT" 2>&1
+        if [ -w /dev/kmsg ]; then
+            while IFS= read -r line; do
+                echo "crosspoint: $line" >/dev/kmsg
+            done <"$WATCHDOG_REPORT"
+        fi
         kill -KILL "$APP_PID" 2>/dev/null
         kill -TERM "$LAUNCHER_PID" 2>/dev/null
     ) &

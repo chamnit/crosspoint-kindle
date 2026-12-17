@@ -1,4 +1,5 @@
 #include "KindleScreen.h"
+#include "KindleStartLog.h"
 
 #include <fbink.h>
 
@@ -333,9 +334,13 @@ void present(const uint8_t* gray, Mapping mapping, Waveform waveform) {
   sendRefresh(r, waveform);
   // buildPanel() rewrites every pixel, so a swap is enough here.
   onScreen.swap(panel);
-  if (!haveOnScreen)  // the launcher's start-up watchdog waits for this line
-    std::fprintf(stderr, "[kindle] first frame shown\n");
+  const bool firstFrame = !haveOnScreen;
   haveOnScreen = true;
+  if (firstFrame) {
+    // The launcher's start-up watchdog waits for this line (in /tmp).
+    std::fprintf(stderr, "[kindle] first frame shown\n");
+    kindle_start_log::adoptMainLog();
+  }
 }
 
 // Does the framebuffer still hold the last frame we sent? Another program

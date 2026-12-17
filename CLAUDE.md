@@ -96,10 +96,15 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 - Startup failures exit (3 = no display, 4 = no touch) so the launcher
   restores the Kindle UI. Never leave the user on a frozen screen: the
   launcher's start-up watchdog (`CPK_START_TIMEOUT`, 45 s) waits for the
-  `[kindle] first frame shown` log line and otherwise kills CrossPoint and
-  signals itself, so the cleanup runs even if CrossPoint is stuck in the
-  kernel. The cleanup ignores INT/TERM/HUP (not default) so that signal
-  cannot cut it short. Keep that line's text in step with
+  `[kindle] first frame shown` line and otherwise records thread states and
+  kernel stacks, kills CrossPoint and signals itself, so the cleanup runs
+  even if CrossPoint is stuck in the kernel. Until the first frame nothing
+  on that path may touch /mnt/us (PW4: writes there hung, issue #10):
+  CrossPoint logs to `/tmp/crosspoint-start.log` (CPK_START_LOG) and moves
+  it to the log (CPK_LOG_FILE, `KindleStartLog.cpp`) after the first frame;
+  the launcher opens the log in append mode for that; the watchdog reads
+  only /tmp and /proc; the cleanup restores the UI before any log line and
+  ignores INT/TERM/HUP (not default). Keep that line's text in step with
   `KindleScreen.cpp present()` (CI checks it).
 - Do not grab or test-grab the power-key device: powerd reads it, and on the
   PW4 (5.18.1, stock UI) start-up froze right after finding it (issue #10).

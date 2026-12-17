@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+Paperwhite 4: a start-up that hangs now gives the screen back and leaves a
+record of where it stopped. Less CPU on the Wi-Fi pages.
+
+- Paperwhite 4 (5.18.1, stock UI, issue #10): v0.3.2 got past input setup
+  but still stopped in the start-up settings step, on or right after a
+  write to `/mnt/us`, and the v0.3.2 watchdog did not act: it read and wrote
+  the log on `/mnt/us` too. Now CrossPoint logs to `/tmp` (RAM) until its
+  first frame and then moves those lines to `crosspoint.log`; the watchdog
+  touches only `/tmp` and `/proc` until the Kindle UI is back, records each
+  CrossPoint thread's state and kernel stack (open files as folder names
+  only) in `/tmp/crosspoint-watchdog.txt`, the kernel log (`dmesg`) and then
+  `crosspoint.log`; and the cleanup gives the UI back before it writes any
+  log line.
+- Much less CPU (and battery) with the Wi-Fi transfer or Calibre page open:
+  50-65% of the CPU on the Kindle 7th gen, about 3% under test now. The
+  firmware asks its main loop never to pause there, and each pass checks the
+  web server hundreds of times; on the Kindle the server already reads the
+  network on its own threads. The main loop now sleeps until those threads
+  queue a request or WebSocket message, a touch arrives, or 50 ms pass
+  (`CPK_SERVER_WAIT_MS`, `0` = the old behaviour). Page loads, uploads and
+  Calibre discovery are as fast as before.
+
 ## v0.3.2 (2026-12-16)
 
 Kindle (8th gen): the power button now works, with CrossPoint's own sleep
@@ -50,14 +74,6 @@ without a light.
 - Kindles without a front light (Kindle 7th gen, issue #9) no longer show
   light controls when the Kindle still has a `/sys/class/backlight` entry:
   the launcher asks powerd, and no positive `flMaxIntensity` means no light.
-- Much less CPU (and battery) with the Wi-Fi transfer or Calibre page open:
-  50-65% of the CPU on the Kindle 7th gen, about 3% under test now. The
-  firmware asks its main loop never to pause there, and each pass checks the
-  web server hundreds of times; on the Kindle the server already reads the
-  network on its own threads. The main loop now sleeps until those threads
-  queue a request or WebSocket message, a touch arrives, or 50 ms pass
-  (`CPK_SERVER_WAIT_MS`, `0` = the old behaviour). Page loads, uploads and
-  Calibre discovery are as fast as before.
 
 ## v0.3.1 (2026-12-11)
 

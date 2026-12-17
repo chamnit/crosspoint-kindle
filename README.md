@@ -31,7 +31,7 @@ Kept up to date from test reports.
 | Kindle (8th gen, 2016) | ✅ Works | Firmware 5.16.2.1.1, KUAL or Library scriptlet. Reading, touch, images, Wi-Fi transfer (`crosspoint.local` too) and the power button with CrossPoint's own sleep screen work. No front light on this model |
 | Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. The light went off while CrossPoint ran; the next version shares the Kindle's light. Sleep, cover and Wi-Fi not yet reported |
 | Kindle (7th gen, 2014) | ⚠️ Mostly works | Firmware 5.12.2.2, Library scriptlet. Reading, touch, images, power button sleep and Wi-Fi transfer work. No front light, but the light controls still showed. Renaming a file in the Wi-Fi page failed. Both causes confirmed from its logs and fixed in v0.3.2 |
-| Paperwhite 4 (10th gen, 2018) | ❌ Froze at start | Firmware 5.18.1, KUAL. Froze during input setup when started from the stock UI (works under another Linux on the same Kindle). The next version removes the likely cause, logs more, and gives the screen back to the Kindle if start-up hangs |
+| Paperwhite 4 (10th gen, 2018) | ❌ Froze at start | Firmware 5.18.1, KUAL. From the stock UI, start-up stops in its first writes to the USB drive (works under another Linux on the same Kindle). The next version gives the screen back if start-up hangs and records where it stopped |
 | Any other Kindle | ❔ Untested | May work: screen size, touch and paths are detected at startup |
 
 Facts per model are in [docs/models.md](docs/models.md).
@@ -254,7 +254,7 @@ Remove the `#` to turn one on.
 | `CPK_TOUCH_DEVICE` | auto | Force a touchscreen device, e.g. `/dev/input/event1`. |
 | `CPK_DEBUG_TOUCH` | off | `1` logs every touch release. |
 | `CPK_SERVER_WAIT_MS` | `50` | Longest pause of the main loop while the Wi-Fi transfer or Calibre page is open; it wakes at once for requests and touches. `0` restores the stock busy loop (much more CPU). |
-| `CPK_START_TIMEOUT` | `45` | Seconds to wait for CrossPoint's first screen. If nothing shows by then, the launcher stops it and gives the Kindle UI back. `0` waits forever. |
+| `CPK_START_TIMEOUT` | `45` | Seconds to wait for CrossPoint's first screen. If nothing shows by then, the launcher stops it, gives the Kindle UI back and writes where it stopped to `/tmp/crosspoint-watchdog.txt` and the log. `0` waits forever. |
 | `CROSSPOINT_SIM_HTTP_PORT` | `80` | File transfer port (WebSocket uses the next one). |
 
 ## Power and battery

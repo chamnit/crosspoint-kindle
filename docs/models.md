@@ -135,6 +135,25 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   it is opened; the launcher's start-up watchdog restores the Kindle UI if no
   first frame shows within 45 s. Not yet retested on the device.
 
+### Second report (v0.3.2)
+
+- Input setup now completes (power key `event0`, touch `event2` goodix-ts);
+  the grab-test removal fixed that step.
+- It then stopped in `kindleApplySettingsDefaultsOnce()`: `.kindle-library-3`
+  and `/mnt/us/.crosspoint/library.dirty` were written (same minute), but the
+  next log line never reached `crosspoint.log` and `.kindle-defaults-1` was
+  never written. The reporter's reading: a write to `/mnt/us` hangs. Their
+  `/mnt/us` is a loop-mounted vfat (`/dev/loop0` on `/dev/mmcblk1p10`,
+  offset 8192). Under Inkwell (no Amazon stack) and with `CPK_FAKE_FB` the
+  same binary goes past this point.
+- The v0.3.2 watchdog did not act (no line, frozen screen): it grepped and
+  wrote the log on `/mnt/us`, and its message came before the kill.
+- Changes after v0.3.2: start-up log in `/tmp` until the first frame
+  (`KindleStartLog.cpp`), watchdog on `/tmp` and `/proc` only with a thread
+  and kernel-stack report (`/tmp/crosspoint-watchdog.txt`, `dmesg`), cleanup
+  restores the UI before logging, trace lines before the settings writes.
+  Root cause still open; the next log should show the stuck call.
+
 ## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
 
 - Firmware 5.12.2.2, Library scriptlet. No front light, no cover sensor.
@@ -163,7 +182,7 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
 - Also seen: a 3300x2550 PNG did not open (firmware limit of 8 megapixels per
   image, the same on the ESP32); the CPU ran at 50-65% while the Wi-Fi page
   was open (2% when idle): the main loop spun through handleClient(). Fixed
-  in v0.3.2 (`kindleServerWait`); under qemu 54% -> 3%.
+  after v0.3.2 (`kindleServerWait`); under qemu 54% -> 3%.
 
 ## Regression check on the PW3 and Scribe (build 097536b)
 
