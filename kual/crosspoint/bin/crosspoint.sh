@@ -160,10 +160,12 @@ cleanup() {
     echo "== cleanup"
     [ -n "$CPK_WIFI_WAS_TURNED_OFF" ] && [ -n "$OLD_WIFI" ] && echo "Wi-Fi radio restored ($OLD_WIFI)"
     # Start-up lines CrossPoint never moved to this log (no first frame).
-    if [ -s "$START_LOG" ]; then
-        echo "-- start-up log (from $START_LOG):"
-        cat "$START_LOG"
-    fi
+    for f in "$START_LOG" "$START_LOG.kept"; do
+        if [ -s "$f" ]; then
+            echo "-- start-up log (from $f):"
+            cat "$f"
+        fi
+    done
     [ -s "$WATCHDOG_REPORT" ] && cat "$WATCHDOG_REPORT"
     echo "== done"
 }
@@ -276,7 +278,7 @@ fi
 # moves it to $LOG (KindleStartLog.cpp). See issue #10.
 START_LOG=/tmp/crosspoint-start.log
 WATCHDOG_REPORT=/tmp/crosspoint-watchdog.txt
-rm -f "$START_LOG" "$WATCHDOG_REPORT"
+rm -f "$START_LOG" "$START_LOG.kept" "$WATCHDOG_REPORT"
 export CPK_LOG_FILE="$LOG" CPK_START_LOG="$START_LOG"
 "$BIN" >"$START_LOG" 2>&1 &
 APP_PID=$!
@@ -291,13 +293,19 @@ echo "started CrossPoint ($APP_PID)"
 # wait (kernel stacks; folder names only, no file names) in $WATCHDOG_REPORT
 # and the kernel log (dmesg), stops CrossPoint, then signals this script: a
 # process stuck in the kernel may not die, and the cleanup must run anyway.
-# The first frame is shown once the line is in the start-up log, or once
-# CrossPoint has moved that log to $LOG (then it is gone). 0 turns it off.
+# Start-up is over once CrossPoint has shown its first frame and moved the
+# start-up log to $LOG (or renamed it to .kept when $LOG cannot be opened):
+# the file is then gone. The line alone is not enough, because the move
+# itself writes to /mnt/us and could hang. 0 turns it off.
 START_TIMEOUT="${CPK_START_TIMEOUT:-45}"
 case "$START_TIMEOUT" in ''|*[!0-9]*) START_TIMEOUT=45 ;; esac
 LAUNCHER_PID=$$
 watchdog_report() {
-    echo "== watchdog: no first frame after $START_TIMEOUT s; CrossPoint threads:"
+    if grep -q '^\[kindle\] first frame shown' "$START_LOG" 2>/dev/null; then
+        echo "== watchdog: first frame shown, but the log did not move to $LOG within $START_TIMEOUT s; CrossPoint threads:"
+    else
+        echo "== watchdog: no first frame after $START_TIMEOUT s; CrossPoint threads:"
+    fi
     for t in /proc/"$APP_PID"/task/*; do
         [ -d "$t" ] || continue
         echo "-- thread ${t##*/} $(cat "$t/comm" 2>/dev/null): $(grep '^State' "$t/status" 2>/dev/null | tr -s '\t' ' ') wchan=$(cat "$t/wchan" 2>/dev/null)"
@@ -318,7 +326,6 @@ if [ "$START_TIMEOUT" -gt 0 ]; then
             sleep 1
             kill -0 "$APP_PID" 2>/dev/null || exit 0
             [ -e "$START_LOG" ] || exit 0
-            grep -q '^\[kindle\] first frame shown' "$START_LOG" 2>/dev/null && exit 0
             n=$((n + 1))
         done
         watchdog_report >"$WATCHDOG_REPORT" 2>&1

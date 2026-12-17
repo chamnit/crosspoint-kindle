@@ -152,6 +152,8 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   (`KindleStartLog.cpp`), watchdog on `/tmp` and `/proc` only with a thread
   and kernel-stack report (`/tmp/crosspoint-watchdog.txt`, `dmesg`), cleanup
   restores the UI before logging, trace lines before the settings writes.
+  The watchdog watches until the start-up log has moved, and the touchscreen
+  and pen are grabbed only after that.
   Root cause still open; the next log should show the stuck call.
 - Second theory: the stops came about 0.3 s after start in two unrelated
   kernel calls (evdev grab in v0.3.1, a vfat write in v0.3.2), and the

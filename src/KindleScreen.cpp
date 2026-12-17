@@ -1,4 +1,5 @@
 #include "KindleScreen.h"
+#include "KindleInput.h"
 #include "KindleStartLog.h"
 
 #include <fbink.h>
@@ -339,7 +340,10 @@ void present(const uint8_t* gray, Mapping mapping, Waveform waveform) {
   if (firstFrame) {
     // The launcher's start-up watchdog waits for this line (in /tmp).
     std::fprintf(stderr, "[kindle] first frame shown\n");
+    // Move the log first: if that write to /mnt/us hangs, the watchdog still
+    // runs and the touchscreen is not held yet (issue #10).
     kindle_start_log::adoptMainLog();
+    kindle_input::takeExclusive();
   }
 }
 

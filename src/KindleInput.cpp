@@ -8,6 +8,8 @@
 #include <sys/select.h>
 #include <unistd.h>
 
+#include <atomic>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -415,12 +417,22 @@ bool begin(Orientation defaults) {
     std::fprintf(stderr, "[kindle] no touchscreen found\n");
     return false;
   }
-  // Keep touches away from the paused Kindle UI; it would replay them later.
-  if (ioctl(fd, EVIOCGRAB, 1) < 0) std::perror("[kindle] EVIOCGRAB");
-  grabPens();
+  // Kindle: the touchscreen and pens are held from the first frame on
+  // (takeExclusive), not here: if start-up hangs where even SIGKILL cannot
+  // end it (issue #10), a grab taken now would outlive the launcher's
+  // cleanup and leave the restored Kindle UI without touch.
   std::fprintf(stderr, "[kindle] touch transform: swap=%d mirrorX=%d mirrorY=%d\n",
                orient.swapAxes, orient.mirrorX, orient.mirrorY);
   return true;
+}
+
+void takeExclusive() {
+  static std::atomic<bool> taken{false};
+  if (fd < 0 || taken.exchange(true)) return;
+  // Keep touches away from the paused Kindle UI; it would replay them later.
+  if (ioctl(fd, EVIOCGRAB, 1) < 0) std::perror("[kindle] EVIOCGRAB");
+  grabPens();
+  std::fprintf(stderr, "[kindle] touchscreen held\n");
 }
 
 void poll(std::vector<Event>& out) {

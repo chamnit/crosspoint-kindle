@@ -40,7 +40,11 @@ void adoptMainLog() {
 
   const int dst = open(mainPath, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0644);
   if (dst < 0) {
+    // Keep writing to the /tmp file, under a new name: the launcher's
+    // watchdog waits for the start-up log to go away before it stops
+    // watching, and the cleanup appends the ".kept" file to the log.
     std::fprintf(stderr, "[kindle] could not open the log on the USB drive; it stays in /tmp\n");
+    rename(start.c_str(), (start + ".kept").c_str());
     return;
   }
   const int src = open(start.c_str(), O_RDONLY | O_CLOEXEC);

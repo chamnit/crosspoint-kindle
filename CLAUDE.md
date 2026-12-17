@@ -101,9 +101,12 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   even if CrossPoint is stuck in the kernel. Until the first frame nothing
   on that path may touch /mnt/us (PW4: writes there hung, issue #10):
   CrossPoint logs to `/tmp/crosspoint-start.log` (CPK_START_LOG) and moves
-  it to the log (CPK_LOG_FILE, `KindleStartLog.cpp`) after the first frame;
-  the launcher opens the log in append mode for that; the watchdog reads
-  only /tmp and /proc; the cleanup restores the UI before any log line and
+  it to the log (CPK_LOG_FILE, `KindleStartLog.cpp`) after the first frame
+  (or renames it `.kept` if the log cannot be opened); the launcher opens the
+  log in append mode for that; the watchdog reads only /tmp and /proc and
+  watches until the /tmp file is gone; the touchscreen and pens are grabbed
+  only after the move (`kindle_input::takeExclusive`, from `present()`), so
+  a CrossPoint stuck before then holds no input device; the cleanup restores the UI before any log line and
   ignores INT/TERM/HUP (not default). Keep that line's text in step with
   `KindleScreen.cpp present()` (CI checks it).
 - The launcher leaves a cgroup freezer group for the top-level one before

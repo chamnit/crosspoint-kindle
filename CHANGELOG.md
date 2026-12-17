@@ -14,7 +14,10 @@ record of where it stopped. Less CPU on the Wi-Fi pages.
   CrossPoint thread's state and kernel stack (open files as folder names
   only) in `/tmp/crosspoint-watchdog.txt`, the kernel log (`dmesg`) and then
   `crosspoint.log`; and the cleanup gives the UI back before it writes any
-  log line.
+  log line. The watchdog keeps watching until that move is done (the move
+  writes to `/mnt/us` too), and the touchscreen and pen are held only after
+  it, so a CrossPoint stuck before then cannot keep touch from the restored
+  Kindle UI.
 - Paperwhite 4, possible cause: the stops came at different points in
   different versions, about 0.3 s after start, and the watchdog never acted,
   which fits the Kindle freezing the whole process group KUAL runs in (the

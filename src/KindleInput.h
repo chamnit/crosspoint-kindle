@@ -44,5 +44,8 @@ void waitForInput(int timeoutMs);
 void waitForInputOr(int extraFd, int timeoutMs);
 // Releases the grab so the Kindle UI gets touches again.
 void end();
+// Holds the touchscreen (and pen digitizers) for CrossPoint alone. Called once
+// the first frame is shown (KindleScreen present()); see begin().
+void takeExclusive();
 
 }  // namespace kindle_input
