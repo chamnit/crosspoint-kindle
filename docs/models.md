@@ -153,6 +153,14 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   and kernel-stack report (`/tmp/crosspoint-watchdog.txt`, `dmesg`), cleanup
   restores the UI before logging, trace lines before the settings writes.
   Root cause still open; the next log should show the stuck call.
+- Second theory: the stops came about 0.3 s after start in two unrelated
+  kernel calls (evdev grab in v0.3.1, a vfat write in v0.3.2), and the
+  watchdog never even timed out; all of that fits the Kindle freezing the
+  process group the launcher inherits from KUAL (cgroup freezer) better than
+  a stuck driver. The launcher now logs `/proc/self/cgroup` and moves itself
+  to the top-level freezer group; the probe lists groups and freezer
+  states. A check while frozen: `grep State /proc/$(pidof crosspoint)/status`
+  and `cat /proc/$(pidof crosspoint)/cgroup`.
 
 ## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
 

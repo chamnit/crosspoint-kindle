@@ -106,6 +106,10 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   only /tmp and /proc; the cleanup restores the UI before any log line and
   ignores INT/TERM/HUP (not default). Keep that line's text in step with
   `KindleScreen.cpp present()` (CI checks it).
+- The launcher leaves a cgroup freezer group for the top-level one before
+  it starts anything (`leave_freezer_group`, `CPK_KEEP_CGROUP=1` = stay):
+  the PW4 stops fit the Kindle freezing KUAL's group (issue #10, not yet
+  confirmed). The probe lists groups and freezer states.
 - Do not grab or test-grab the power-key device: powerd reads it, and on the
   PW4 (5.18.1, stock UI) start-up froze right after finding it (issue #10).
 - HAL stub rule (from the simulator): when newer firmware calls a new HAL

@@ -61,6 +61,37 @@ exec >>"$LOG" 2>&1
 echo "== CrossPoint for Kindle, $(date)"
 cat /proc/version 2>/dev/null
 
+# Process groups (issue #10). On the Paperwhite 4 (5.18.1, stock UI) the
+# launcher, CrossPoint and the start-up watchdog all stopped at once, at
+# different points in different versions, about 0.3 s after start; that
+# fits the Kindle freezing the process group KUAL runs in (the cgroup
+# freezer) more than a stuck driver. Log the groups, and leave a freezer
+# group for the top-level one before starting anything, so the Kindle cannot
+# freeze CrossPoint with it. Children inherit the group. CPK_KEEP_CGROUP=1
+# skips the move. Paths are overridable for tests.
+CG_SELF="${CPK_TEST_CGROUP_SELF:-/proc/self/cgroup}"
+CG_MOUNTS="${CPK_TEST_MOUNTS:-/proc/mounts}"
+leave_freezer_group() {
+    [ -r "$CG_SELF" ] || return 0
+    echo "process groups: $(tr '\n' ' ' <"$CG_SELF")"
+    mine="$(awk -F: '$2 ~ /(^|,)freezer(,|$)/ {print $3; exit}' "$CG_SELF")"
+    { [ -n "$mine" ] && [ "$mine" != "/" ]; } || return 0
+    root="$(awk '$3 == "cgroup" && $4 ~ /(^|,)freezer(,|$)/ {print $2; exit}' "$CG_MOUNTS")"
+    if [ -z "$root" ]; then
+        echo "in freezer group $mine; its mount point was not found"
+        return 0
+    fi
+    echo "in freezer group $mine (state: $(cat "$root$mine/freezer.state" 2>/dev/null))"
+    if [ "$CPK_KEEP_CGROUP" = "1" ]; then
+        echo "staying there (CPK_KEEP_CGROUP=1)"
+    elif echo "$$" >"$root/cgroup.procs" 2>/dev/null || echo "$$" >"$root/tasks" 2>/dev/null; then
+        echo "moved to the top-level freezer group"
+    else
+        echo "could not leave the freezer group"
+    fi
+}
+leave_freezer_group
+
 if [ ! -x "$BIN" ]; then
     chmod +x "$BIN" 2>/dev/null
 fi

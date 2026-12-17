@@ -15,6 +15,13 @@ record of where it stopped. Less CPU on the Wi-Fi pages.
   only) in `/tmp/crosspoint-watchdog.txt`, the kernel log (`dmesg`) and then
   `crosspoint.log`; and the cleanup gives the UI back before it writes any
   log line.
+- Paperwhite 4, possible cause: the stops came at different points in
+  different versions, about 0.3 s after start, and the watchdog never acted,
+  which fits the Kindle freezing the whole process group KUAL runs in (the
+  cgroup freezer). The launcher now logs its process groups and, if it is in
+  a freezer group, moves itself to the top-level one before starting
+  CrossPoint (`CPK_KEEP_CGROUP=1` skips the move). The probe records the
+  groups and freezer states too.
 - Much less CPU (and battery) with the Wi-Fi transfer or Calibre page open:
   50-65% of the CPU on the Kindle 7th gen, about 3% under test now. The
   firmware asks its main loop never to pause there, and each pass checks the
