@@ -125,6 +125,18 @@ WATCH_PID=""
 # "lipc-wait-event -m com.lab126.powerd *" (seen on the Scribe).
 POWERD_EVENTS="goingToScreenSaver,outOfScreenSaver,exitingScreenSaver,readyToSuspend,suspending,resuming,wakeupFromSuspend"
 
+# Start-up lines CrossPoint never moved to $LOG (it exited or hung before
+# its first frame, or could not open $LOG). Appended once, then removed.
+append_start_log() {
+    for f in "$START_LOG" "$START_LOG.kept"; do
+        if [ -n "$f" ] && [ -s "$f" ]; then
+            echo "-- start-up log (from $f):"
+            cat "$f"
+        fi
+        [ -n "$f" ] && rm -f "$f"
+    done
+}
+
 cleanup() {
     # Ignore further signals, do not restore their default: the start-up
     # watchdog stops CrossPoint and then signals this script, and that signal
@@ -160,12 +172,7 @@ cleanup() {
     echo "== cleanup"
     [ -n "$CPK_WIFI_WAS_TURNED_OFF" ] && [ -n "$OLD_WIFI" ] && echo "Wi-Fi radio restored ($OLD_WIFI)"
     # Start-up lines CrossPoint never moved to this log (no first frame).
-    for f in "$START_LOG" "$START_LOG.kept"; do
-        if [ -s "$f" ]; then
-            echo "-- start-up log (from $f):"
-            cat "$f"
-        fi
-    done
+    append_start_log
     [ -s "$WATCHDOG_REPORT" ] && cat "$WATCHDOG_REPORT"
     echo "== done"
 }
@@ -389,6 +396,7 @@ fi
 wait "$APP_PID"
 STATUS=$?
 APP_PID=""
+append_start_log  # before the exit message, so the log reads in order
 case "$STATUS" in
     0) echo "CrossPoint exited normally" ;;
     3) echo "CrossPoint could not open the screen (start it from the Kindle home screen in portrait)" ;;

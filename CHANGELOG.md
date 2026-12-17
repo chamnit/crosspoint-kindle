@@ -17,7 +17,11 @@ record of where it stopped. Less CPU on the Wi-Fi pages.
   log line. The watchdog keeps watching until that move is done (the move
   writes to `/mnt/us` too), and the touchscreen and pen are held only after
   it, so a CrossPoint stuck before then cannot keep touch from the restored
-  Kindle UI.
+  Kindle UI. When CrossPoint exits before its first frame, its start-up
+  lines now come before the launcher's exit message in the log.
+- Tests: `tests/launcher_test.sh` runs the launcher with stand-in apps
+  (normal run, early exit, hangs before and after the first frame, freezer
+  group) under `sh` and BusyBox `ash`, in CI too.
 - Paperwhite 4, possible cause: the stops came at different points in
   different versions, about 0.3 s after start, and the watchdog never acted,
   which fits the Kindle freezing the whole process group KUAL runs in (the

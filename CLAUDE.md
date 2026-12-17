@@ -27,6 +27,7 @@ tools/package.sh # build/crosspoint-kindle-v<VERSION>.zip (+ fonts/ from ../font
 g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o /tmp/kit && /tmp/kit
 g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o /tmp/kpt && /tmp/kpt
 g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o /tmp/kmt && /tmp/kmt
+tests/launcher_test.sh   # launcher: watchdog, start-up log, freezer group (sh + busybox ash)
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -53,7 +54,7 @@ unless `CPK_TEST_IDLE_WAIT=1`. Other test hooks: `CPK_TEST_SLEEP=1` with
 `CPK_TEST_IP_DELAY_MS`, `CPK_POWER_LOG_SEC`.
 
 CI: `.github/workflows/build.yml` runs the steps above on every push (setup,
-build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package); a `v*` tag matching
+build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package); a `v*` tag matching
 `VERSION` publishes the release with its CHANGELOG section.
 
 ## On-device testing

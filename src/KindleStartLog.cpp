@@ -33,10 +33,13 @@ void adoptMainLog() {
   const char* mainPath = std::getenv("CPK_LOG_FILE");
   const char* startPath = std::getenv("CPK_START_LOG");
   if (!mainPath || !*mainPath || !startPath || !*startPath) return;
+  // Once per process. No unsetenv(): other threads run by now and may read
+  // the environment. After the wake restart (exec) this runs again: the
+  // /tmp file is gone by then, so it only reopens the same log.
+  static bool done = false;
+  if (done) return;
+  done = true;
   const std::string start = startPath;
-  // Once per launch: the wake restart (exec) keeps the switched descriptors.
-  unsetenv("CPK_LOG_FILE");
-  unsetenv("CPK_START_LOG");
 
   const int dst = open(mainPath, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0644);
   if (dst < 0) {
