@@ -110,6 +110,14 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
   a CrossPoint stuck before then holds no input device; the cleanup restores the UI before any log line and
   ignores INT/TERM/HUP (not default). Keep that line's text in step with
   `KindleScreen.cpp present()` (CI checks it).
+- Exit watchdog: `kindleRequestExit()` writes to the launcher's FIFO
+  (CPK_EXIT_FIFO, non-blocking); a reader blocked on it (no idle wake-ups)
+  gives CrossPoint CPK_EXIT_TIMEOUT (15 s) to end, then reports, kills and
+  signals the launcher like the start-up watchdog. One PW4 exit stopped
+  before "bye", where `kindle_input::end()` releases the grabs; a grab
+  release was also the v0.3.1 PW4 stop. Suspect: Amazon's `perfmgr` input
+  handler (on every device on the Scribe), restarted by the kernel when a
+  grab is released, active only under the stock UI. Unconfirmed.
 - The launcher leaves a cgroup freezer group for the top-level one before
   it starts anything (`leave_freezer_group`, `CPK_KEEP_CGROUP=1` = stay):
   the PW4 stops fit the Kindle freezing KUAL's group (issue #10, not yet

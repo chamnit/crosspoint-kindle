@@ -30,8 +30,8 @@ Kept up to date from test reports.
 | Scribe (1st gen, 2022) | ✅ Works | Firmware 5.19.4, Library scriptlet. The pen is not used yet |
 | Kindle (8th gen, 2016) | ✅ Works | Firmware 5.16.2.1.1, KUAL or Library scriptlet. Reading, touch, images, Wi-Fi transfer (`crosspoint.local` too) and the power button with CrossPoint's own sleep screen work. No front light on this model |
 | Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. The light went off while CrossPoint ran; the next version shares the Kindle's light. Sleep, cover and Wi-Fi not yet reported |
-| Kindle (7th gen, 2014) | ⚠️ Mostly works | Firmware 5.12.2.2, Library scriptlet. Reading, touch, images, power button sleep and Wi-Fi transfer work. No front light, but the light controls still showed. Renaming a file in the Wi-Fi page failed. Both causes confirmed from its logs and fixed in v0.3.2 |
-| Paperwhite 4 (10th gen, 2018) | ❌ Froze at start | Firmware 5.18.1, KUAL. From the stock UI, start-up stops in its first writes to the USB drive (works under another Linux on the same Kindle). The next version gives the screen back if start-up hangs and records where it stopped |
+| Kindle (7th gen, 2014) | ✅ Works | Firmware 5.12.2.2, Library scriptlet. Reading, touch, images, power button sleep, Wi-Fi transfer (rename too) and exit work on v0.3.2. No front light (no light controls since v0.3.2) and no cover sensor |
+| Paperwhite 4 (10th gen, 2018) | ⚠️ Mostly works | Firmware 5.18.1, KUAL. Starts from the stock UI with the next version (v0.3.1 and v0.3.2 froze at start); reading, settings and exit work. One of two exits froze before returning to the Kindle UI: the next version gives the UI back after 15 s if that happens |
 | Any other Kindle | ❔ Untested | May work: screen size, touch and paths are detected at startup |
 
 Facts per model are in [docs/models.md](docs/models.md).
@@ -255,6 +255,7 @@ Remove the `#` to turn one on.
 | `CPK_DEBUG_TOUCH` | off | `1` logs every touch release. |
 | `CPK_SERVER_WAIT_MS` | `50` | Longest pause of the main loop while the Wi-Fi transfer or Calibre page is open; it wakes at once for requests and touches. `0` restores the stock busy loop (much more CPU). |
 | `CPK_KEEP_CGROUP` | `0` | `1` keeps CrossPoint in the Kindle's process group. By default the launcher leaves a freezer group, so the Kindle cannot freeze CrossPoint with it. |
+| `CPK_EXIT_TIMEOUT` | `15` | Seconds to wait for CrossPoint to quit after Exit. If it is still running, the launcher stops it, gives the Kindle UI back and writes where it stopped to `/tmp/crosspoint-exit-watchdog.txt` and the log. `0` waits forever. |
 | `CPK_START_TIMEOUT` | `45` | Seconds to wait for CrossPoint's first screen. If nothing shows by then, the launcher stops it, gives the Kindle UI back and writes where it stopped to `/tmp/crosspoint-watchdog.txt` and the log. `0` waits forever. |
 | `CROSSPOINT_SIM_HTTP_PORT` | `80` | File transfer port (WebSocket uses the next one). |
 

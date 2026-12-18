@@ -9,8 +9,8 @@
 # Cases: a normal run (first frame, log moved, cleanup), an early exit
 # (start-up lines land before the exit message), a hang before the first
 # frame (watchdog report, CrossPoint stopped, cleanup finished), a hang after
-# the first frame but before the log moved, and leaving a cgroup freezer
-# group. The fixed /tmp paths mean cases run one at a time.
+# the first frame but before the log moved, Exit with and without a hang
+# afterwards (exit watchdog), and leaving a cgroup freezer group. The fixed /tmp paths mean cases run one at a time.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"
@@ -34,6 +34,7 @@ printf '3:freezer:/kual\n' >"$WORK/cg/in-kual"
 app() { printf '#!/bin/sh\n%s\n' "$1" >"$WORK/ext/bin/crosspoint"; chmod +x "$WORK/ext/bin/crosspoint"; }
 MOVE='cat "$CPK_START_LOG" >>"$CPK_LOG_FILE"; rm -f "$CPK_START_LOG"; exec >>"$CPK_LOG_FILE" 2>&1'
 HANG='exec sh -c "sleep 1000; : crosspoint-test-hang"'
+EXIT='echo "[kindle] exit requested from the menu" >&2; [ -n "${CPK_EXIT_FIFO:-}" ] && echo exit >"$CPK_EXIT_FIFO"'
 
 run() {  # run <shell> <cgroup file> [env...]
     sh_cmd="$1"; cg="$2"; shift 2
@@ -41,7 +42,7 @@ run() {  # run <shell> <cgroup file> [env...]
     : >"$WORK/cg/freezer/cgroup.procs"
     (cd "$WORK" && env PATH="$WORK/stub:$PATH" CPK_DATA_DIR="$WORK/data" \
         CPK_TEST_CGROUP_SELF="$WORK/cg/$cg" CPK_TEST_MOUNTS="$WORK/cg/mounts" \
-        CPK_START_TIMEOUT=3 "$@" $sh_cmd ext/bin/crosspoint.sh --foreground >/dev/null 2>&1)
+        CPK_START_TIMEOUT=3 CPK_EXIT_TIMEOUT=3 "$@" $sh_cmd ext/bin/crosspoint.sh --foreground >/dev/null 2>&1)
     LOGF="$WORK/data/crosspoint.log"
 }
 has() { grep -q -- "$1" "$LOGF"; }
@@ -91,6 +92,19 @@ for shell in $SHELLS; do
     check "hang before the log moved: watchdog says the frame was shown" has "first frame shown, but the log did not move"
     check "hang before the log moved: CrossPoint stopped" stopped
     check "hang before the log moved: cleanup finished" has "== done"
+
+    app "echo '[kindle] first frame shown' >&2; $MOVE; sleep 1; $EXIT; echo '[kindle] bye' >&2"
+    run "$shell" at-root
+    check "exit: normal quit, no exit watchdog" eval '! has "exit watchdog"'
+    check "exit: cleanup finished" has "== done"
+    check "exit: FIFO removed" test ! -e /tmp/crosspoint-exit.fifo
+
+    app "echo '[kindle] first frame shown' >&2; $MOVE; sleep 1; $EXIT; $HANG"
+    run "$shell" at-root
+    check "exit hang: exit watchdog report" has "exit watchdog: CrossPoint still running"
+    check "exit hang: thread list in the report" has "^-- thread"
+    check "exit hang: CrossPoint stopped" stopped
+    check "exit hang: cleanup finished" has "== done"
 
     app "echo '[kindle] first frame shown' >&2; $MOVE"
     run "$shell" in-kual

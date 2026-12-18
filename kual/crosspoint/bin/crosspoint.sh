@@ -147,6 +147,7 @@ cleanup() {
     # Give the Kindle UI back first and write to the log (on /mnt/us) only
     # afterwards: if writes to /mnt/us hang (issue #10, Paperwhite 4), a log
     # line here would keep the Kindle UI paused.
+    [ -n "${EXITWD_PID:-}" ] && kill "$EXITWD_PID" 2>/dev/null
     if [ -n "$WATCH_PID" ]; then
         kill "$WATCH_PID" 2>/dev/null
         pkill -f "lipc-wait-event com.lab126.powerd $POWERD_EVENTS" 2>/dev/null
@@ -174,6 +175,8 @@ cleanup() {
     # Start-up lines CrossPoint never moved to this log (no first frame).
     append_start_log
     [ -s "$WATCHDOG_REPORT" ] && cat "$WATCHDOG_REPORT"
+    [ -n "${EXIT_REPORT:-}" ] && [ -s "$EXIT_REPORT" ] && cat "$EXIT_REPORT"
+    [ -n "${EXIT_FIFO:-}" ] && rm -f "$EXIT_FIFO"
     echo "== done"
 }
 trap cleanup EXIT
@@ -285,8 +288,11 @@ fi
 # moves it to $LOG (KindleStartLog.cpp). See issue #10.
 START_LOG=/tmp/crosspoint-start.log
 WATCHDOG_REPORT=/tmp/crosspoint-watchdog.txt
-rm -f "$START_LOG" "$START_LOG.kept" "$WATCHDOG_REPORT"
+EXIT_REPORT=/tmp/crosspoint-exit-watchdog.txt
+EXIT_FIFO=/tmp/crosspoint-exit.fifo
+rm -f "$START_LOG" "$START_LOG.kept" "$WATCHDOG_REPORT" "$EXIT_REPORT" "$EXIT_FIFO"
 export CPK_LOG_FILE="$LOG" CPK_START_LOG="$START_LOG"
+mkfifo "$EXIT_FIFO" 2>/dev/null && export CPK_EXIT_FIFO="$EXIT_FIFO"
 "$BIN" >"$START_LOG" 2>&1 &
 APP_PID=$!
 echo "started CrossPoint ($APP_PID)"
@@ -308,7 +314,9 @@ START_TIMEOUT="${CPK_START_TIMEOUT:-45}"
 case "$START_TIMEOUT" in ''|*[!0-9]*) START_TIMEOUT=45 ;; esac
 LAUNCHER_PID=$$
 watchdog_report() {
-    if grep -q '^\[kindle\] first frame shown' "$START_LOG" 2>/dev/null; then
+    if [ -n "${1:-}" ]; then
+        echo "== $1; CrossPoint threads:"
+    elif grep -q '^\[kindle\] first frame shown' "$START_LOG" 2>/dev/null; then
         echo "== watchdog: first frame shown, but the log did not move to $LOG within $START_TIMEOUT s; CrossPoint threads:"
     else
         echo "== watchdog: no first frame after $START_TIMEOUT s; CrossPoint threads:"
@@ -344,6 +352,37 @@ if [ "$START_TIMEOUT" -gt 0 ]; then
         kill -KILL "$APP_PID" 2>/dev/null
         kill -TERM "$LAUNCHER_PID" 2>/dev/null
     ) &
+fi
+
+# Exit watchdog (issue #10): one PW4 exit stopped between "exit requested"
+# and "bye", where CrossPoint releases the touchscreen, so the launcher never
+# got to its cleanup and the Kindle UI stayed paused. When the user picks
+# Exit, CrossPoint writes to $EXIT_FIFO; this reader blocks on it (no
+# wake-ups while reading a book). If CrossPoint is still running
+# CPK_EXIT_TIMEOUT seconds (default 15) later, it records the threads like
+# the start-up watchdog, stops CrossPoint and signals this script. 0 = off.
+EXIT_TIMEOUT="${CPK_EXIT_TIMEOUT:-15}"
+case "$EXIT_TIMEOUT" in ''|*[!0-9]*) EXIT_TIMEOUT=15 ;; esac
+EXITWD_PID=""
+if [ -n "${CPK_EXIT_FIFO:-}" ] && [ "$EXIT_TIMEOUT" -gt 0 ]; then
+    (
+        read -r _ <"$EXIT_FIFO" || exit 0
+        n=0
+        while [ "$n" -lt "$EXIT_TIMEOUT" ]; do
+            sleep 1
+            kill -0 "$APP_PID" 2>/dev/null || exit 0
+            n=$((n + 1))
+        done
+        watchdog_report "exit watchdog: CrossPoint still running $EXIT_TIMEOUT s after Exit" >"$EXIT_REPORT" 2>&1
+        if [ -w /dev/kmsg ]; then
+            while IFS= read -r line; do
+                echo "crosspoint: $line" >/dev/kmsg
+            done <"$EXIT_REPORT"
+        fi
+        kill -KILL "$APP_PID" 2>/dev/null
+        kill -TERM "$LAUNCHER_PID" 2>/dev/null
+    ) &
+    EXITWD_PID=$!
 fi
 
 # Log every powerd event (sleep, wake, suspend; to diagnose models whose

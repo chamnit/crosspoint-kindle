@@ -19,6 +19,15 @@ record of where it stopped. Less CPU on the Wi-Fi pages.
   it, so a CrossPoint stuck before then cannot keep touch from the restored
   Kindle UI. When CrossPoint exits before its first frame, its start-up
   lines now come before the launcher's exit message in the log.
+- Paperwhite 4: with these changes it starts from the stock UI (reporter's
+  test of the PR build). One of two exits then stopped between "exit
+  requested" and "bye", where CrossPoint releases the touchscreen (a grab
+  release was also where v0.3.1 stopped on that Kindle), so the launcher
+  never ran its cleanup. Exit watchdog: on Exit, CrossPoint writes to a FIFO
+  the launcher reads (no wake-ups while reading); if CrossPoint is still
+  running 15 s later (`CPK_EXIT_TIMEOUT`), the launcher records its threads
+  in `/tmp/crosspoint-exit-watchdog.txt` and the kernel log, stops it and
+  gives the Kindle UI back. Log lines before each grab release.
 - Tests: `tests/launcher_test.sh` runs the launcher with stand-in apps
   (normal run, early exit, hangs before and after the first frame, freezer
   group) under `sh` and BusyBox `ash`, in CI too.

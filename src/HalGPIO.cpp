@@ -36,6 +36,7 @@
 #include <ctime>
 
 #include <glob.h>
+#include <fcntl.h>
 #include <unistd.h>
 
 #include "HalDisplay.h"
@@ -765,6 +766,16 @@ void kindleTouchUp(float nx, float ny) {
 // Called by the patched Home menu's "Exit CrossPoint" entry.
 void kindleRequestExit() {
   std::fprintf(stderr, "[kindle] exit requested from the menu\n");
+  // Kindle: wake the launcher's exit watchdog (a FIFO it reads; issue #10:
+  // one PW4 exit stopped before "bye"). Non-blocking: no reader, no wait.
+  if (const char *fifo = std::getenv("CPK_EXIT_FIFO"); fifo && *fifo) {
+    const int f = open(fifo, O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+    if (f >= 0) {
+      ssize_t ignored = write(f, "exit\n", 5);
+      (void)ignored;
+      close(f);
+    }
+  }
   quitRequested.store(true);
 }
 

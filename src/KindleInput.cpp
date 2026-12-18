@@ -314,6 +314,7 @@ void grabPens() {
 }
 
 void releasePens() {
+  if (!penFds.empty()) std::fprintf(stderr, "[kindle] releasing the pen\n");
   for (int f : penFds) {
     ioctl(f, EVIOCGRAB, 0);
     close(f);
@@ -467,6 +468,9 @@ void end() {
     keyFd = -1;
   }
   if (fd >= 0) {
+    // Logged: on the PW4 under the stock UI a release of a grab looked like
+    // where two stalls happened (issue #10).
+    std::fprintf(stderr, "[kindle] releasing the touchscreen\n");
     ioctl(fd, EVIOCGRAB, 0);
     close(fd);
     fd = -1;
