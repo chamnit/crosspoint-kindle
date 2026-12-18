@@ -100,7 +100,7 @@ echo "== Firmware"
 # The revision this port was built and tested against. tools/build.py patches
 # a few firmware files by exact text match (SOURCE_PATCHES), so other
 # revisions may need those patches updated.
-FIRMWARE_REV=d22703897a3af489b542b6a875cc132db15f7386  # release 2.1.0rc
+FIRMWARE_REV=67cd59b8ee37008f0d766fd36ee4be4cebf0fb50  # release 2.1.0
 if [ ! -d "$WORK/crosspoint-reader" ]; then
     git clone https://github.com/crosspoint-reader/crosspoint-reader "$WORK/crosspoint-reader"
     git -C "$WORK/crosspoint-reader" checkout -q "$FIRMWARE_REV"

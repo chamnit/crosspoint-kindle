@@ -73,6 +73,9 @@ public:
   unsigned long getHeldTime() const;
   unsigned long getPowerButtonHeldTime() const;
   bool rawInputActive();
+  // Firmware 2.1.0: GT911 touch interrupt edge for the idle loop. Kindle:
+  // never set; the patched idle wait blocks on the touch device instead.
+  bool consumeTouchEdge() { return false; }
   bool wasCapacitivePagePressed() const;
   bool isCapacitivePagePressed(uint8_t buttonIndex) const;
   bool hasTouch() const;
@@ -105,7 +108,8 @@ public:
 
   // Verify power button was held long enough after wakeup.
   // The host wake path is synthetic, so verification always succeeds.
-  bool verifyPowerButtonWakeup();
+  // Firmware 2.1.0 passes the hold time. Kindle: a wake is always real.
+  bool verifyPowerButtonWakeup(unsigned long holdMs = 0);
 
   // Check if USB is connected
   bool isUsbConnected() const;

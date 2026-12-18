@@ -14,8 +14,8 @@ commit): the simulator's host HAL compiles the firmware as a Linux program;
 this fork replaces SDL with the Kindle framebuffer (FBInk), evdev input and
 sysfs, and cross-compiles one static ARM binary. Changes in the simulator's
 own files are marked `Kindle:`; new files are `src/Kindle*`, `kual/`,
-`scriptlets/`, `tools/`. Firmware: release `2.1.0rc` (`d227038`; was
-`6e7caa2` up to v0.2.1). Track upstream *releases* only, not development code.
+`scriptlets/`, `tools/`. Firmware: release `2.1.0` (`67cd59b`; `2.1.0rc` `d227038` up to
+v0.3.2, `6e7caa2` up to v0.2.1). Track upstream *releases* only, not development code.
 
 ## Build and test
 
@@ -27,6 +27,7 @@ tools/package.sh # build/crosspoint-kindle-v<VERSION>.zip (+ fonts/ from ../font
 g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o /tmp/kit && /tmp/kit
 g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o /tmp/kpt && /tmp/kpt
 g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o /tmp/kmt && /tmp/kmt
+tests/launcher_test.sh   # launcher: watchdog, start-up log, freezer group (sh + busybox ash)
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -34,7 +35,7 @@ flags. It compiles from `build/fw`, a hard-link mirror of the firmware in
 which only `SOURCE_PATCHES` files are edited copies (headers included); the
 firmware checkout is never modified. Each patch carries its reason. They
 cover: board tag; Home menu "Exit CrossPoint..." (with confirmation); one-time
-Kindle steps after settings load and the idle wait (`main.cpp`); reader touch
+Kindle steps after settings load, the idle wait and the server wait (`main.cpp`); reader touch
 zones and always-on page taps (`ReaderUtils.h`); light tap and screen tracking
 (`ActivityManager.cpp`); hidden Kindle/jailbreak folders (`LibraryBuilder.cpp`,
 `FileBrowserActivity.cpp`, kept in step, plus the `.kindle-library-N` marker in
@@ -53,7 +54,7 @@ unless `CPK_TEST_IDLE_WAIT=1`. Other test hooks: `CPK_TEST_SLEEP=1` with
 `CPK_TEST_IP_DELAY_MS`, `CPK_POWER_LOG_SEC`.
 
 CI: `.github/workflows/build.yml` runs the steps above on every push (setup,
-build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package); a `v*` tag matching
+build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package); a `v*` tag matching
 `VERSION` publishes the release with its CHANGELOG section.
 
 ## On-device testing
@@ -96,11 +97,31 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 - Startup failures exit (3 = no display, 4 = no touch) so the launcher
   restores the Kindle UI. Never leave the user on a frozen screen: the
   launcher's start-up watchdog (`CPK_START_TIMEOUT`, 45 s) waits for the
-  `[kindle] first frame shown` log line and otherwise kills CrossPoint and
-  signals itself, so the cleanup runs even if CrossPoint is stuck in the
-  kernel. The cleanup ignores INT/TERM/HUP (not default) so that signal
-  cannot cut it short. Keep that line's text in step with
+  `[kindle] first frame shown` line and otherwise records thread states and
+  kernel stacks, kills CrossPoint and signals itself, so the cleanup runs
+  even if CrossPoint is stuck in the kernel. Until the first frame nothing
+  on that path may touch /mnt/us (PW4: writes there hung, issue #10):
+  CrossPoint logs to `/tmp/crosspoint-start.log` (CPK_START_LOG) and moves
+  it to the log (CPK_LOG_FILE, `KindleStartLog.cpp`) after the first frame
+  (or renames it `.kept` if the log cannot be opened); the launcher opens the
+  log in append mode for that; the watchdog reads only /tmp and /proc and
+  watches until the /tmp file is gone; the touchscreen and pens are grabbed
+  only after the move (`kindle_input::takeExclusive`, from `present()`), so
+  a CrossPoint stuck before then holds no input device; the cleanup restores the UI before any log line and
+  ignores INT/TERM/HUP (not default). Keep that line's text in step with
   `KindleScreen.cpp present()` (CI checks it).
+- Exit watchdog: `kindleRequestExit()` writes to the launcher's FIFO
+  (CPK_EXIT_FIFO, non-blocking); a reader blocked on it (no idle wake-ups)
+  gives CrossPoint CPK_EXIT_TIMEOUT (15 s) to end, then reports, kills and
+  signals the launcher like the start-up watchdog. One PW4 exit stopped
+  before "bye", where `kindle_input::end()` releases the grabs; a grab
+  release was also the v0.3.1 PW4 stop. Suspect: Amazon's `perfmgr` input
+  handler (on every device on the Scribe), restarted by the kernel when a
+  grab is released, active only under the stock UI. Unconfirmed.
+- The launcher leaves a cgroup freezer group for the top-level one before
+  it starts anything (`leave_freezer_group`, `CPK_KEEP_CGROUP=1` = stay):
+  the PW4 stops fit the Kindle freezing KUAL's group (issue #10, not yet
+  confirmed). The probe lists groups and freezer states.
 - Do not grab or test-grab the power-key device: powerd reads it, and on the
   PW4 (5.18.1, stock UI) start-up froze right after finding it (issue #10).
 - HAL stub rule (from the simulator): when newer firmware calls a new HAL
@@ -170,7 +191,11 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   Basic has a backlight sysfs entry but no light).
 - Web server (`src/WebServer.cpp`, from the simulator): multipart text
   fields are arguments on every route; the web page sends rename, mkdir and
-  move as FormData.
+  move as FormData. Its worker and the WebSocket threads call
+  `kindle_wake::notify()` after queueing work (`KindleWake.h`); the patched
+  main loop's skipLoopDelay branch calls `kindleServerWait()`, which sleeps
+  on that eventfd and the input fds (50 ms cap, `CPK_SERVER_WAIT_MS`) only
+  while a web server runs. Other skipLoopDelay activities keep yield().
 - mDNS: `KindleMdns.cpp` (behind `src/ESPmDNS.h`) answers A queries for
   `crosspoint.local` on UDP 5353 while the firmware has MDNS begun (file
   transfer, Calibre); the launcher opens 5353 in the firewall. It logs the

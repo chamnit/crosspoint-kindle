@@ -34,6 +34,7 @@ void kindleApplySettingsDefaultsOnce() {
   // The Library's Kindle exclusions changed (system folders instead of all
   // .txt/.md files): rebuild an index made by an earlier build.
   if (firstTime(".kindle-library-3", "Library rebuilt without Kindle system and jailbreak folders\n")) {
+    std::fprintf(stderr, "[kindle] marking the library index for a rebuild\n");  // issue #10 trace
     library::markLibraryIndexDirty();
     std::fprintf(stderr, "[kindle] library index marked for rebuild\n");
   }
@@ -67,6 +68,7 @@ void kindleApplySettingsDefaultsOnce() {
   SETTINGS.pageTurnGesture = CrossPointSettings::TAP_AND_SWIPE;
   SETTINGS.previousPageGesture = CrossPointSettings::TAP_AND_SWIPE;
   SETTINGS.showReaderMenu = CrossPointSettings::READER_MENU_TAP;
+  std::fprintf(stderr, "[kindle] saving Kindle default settings\n");  // issue #10 trace
   SETTINGS.saveToFile();
   if (FILE* f = std::fopen(kMarker, "w")) {
     std::fputs("CrossPoint Kindle defaults applied (tap page turns)\n", f);

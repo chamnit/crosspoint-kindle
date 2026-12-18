@@ -8,6 +8,8 @@
 #include <sys/select.h>
 #include <unistd.h>
 
+#include <atomic>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -312,6 +314,7 @@ void grabPens() {
 }
 
 void releasePens() {
+  if (!penFds.empty()) std::fprintf(stderr, "[kindle] releasing the pen\n");
   for (int f : penFds) {
     ioctl(f, EVIOCGRAB, 0);
     close(f);
@@ -387,11 +390,14 @@ bool waitForPowerPress(int timeoutMs) {
   return false;
 }
 
-void waitForInput(int timeoutMs) {
-  pollfd fds[2];
+void waitForInput(int timeoutMs) { waitForInputOr(-1, timeoutMs); }
+
+void waitForInputOr(int extraFd, int timeoutMs) {
+  pollfd fds[3];
   int n = 0;
   if (fd >= 0) fds[n++] = {fd, POLLIN, 0};
   if (keyFd >= 0) fds[n++] = {keyFd, POLLIN, 0};
+  if (extraFd >= 0) fds[n++] = {extraFd, POLLIN, 0};
   if (n == 0) {
     usleep(static_cast<useconds_t>(timeoutMs) * 1000);
     return;
@@ -412,12 +418,22 @@ bool begin(Orientation defaults) {
     std::fprintf(stderr, "[kindle] no touchscreen found\n");
     return false;
   }
-  // Keep touches away from the paused Kindle UI; it would replay them later.
-  if (ioctl(fd, EVIOCGRAB, 1) < 0) std::perror("[kindle] EVIOCGRAB");
-  grabPens();
+  // Kindle: the touchscreen and pens are held from the first frame on
+  // (takeExclusive), not here: if start-up hangs where even SIGKILL cannot
+  // end it (issue #10), a grab taken now would outlive the launcher's
+  // cleanup and leave the restored Kindle UI without touch.
   std::fprintf(stderr, "[kindle] touch transform: swap=%d mirrorX=%d mirrorY=%d\n",
                orient.swapAxes, orient.mirrorX, orient.mirrorY);
   return true;
+}
+
+void takeExclusive() {
+  static std::atomic<bool> taken{false};
+  if (fd < 0 || taken.exchange(true)) return;
+  // Keep touches away from the paused Kindle UI; it would replay them later.
+  if (ioctl(fd, EVIOCGRAB, 1) < 0) std::perror("[kindle] EVIOCGRAB");
+  grabPens();
+  std::fprintf(stderr, "[kindle] touchscreen held\n");
 }
 
 void poll(std::vector<Event>& out) {
@@ -452,6 +468,9 @@ void end() {
     keyFd = -1;
   }
   if (fd >= 0) {
+    // Logged: on the PW4 under the stock UI a release of a grab looked like
+    // where two stalls happened (issue #10).
+    std::fprintf(stderr, "[kindle] releasing the touchscreen\n");
     ioctl(fd, EVIOCGRAB, 0);
     close(fd);
     fd = -1;

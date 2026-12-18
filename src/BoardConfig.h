@@ -252,6 +252,9 @@ struct ViewableInsets {
   uint8_t left = 3;
 };
 
+// Firmware 2.1.0 (SDK BoardConfig.h).
+constexpr int8_t PIN_UNASSIGNED = -1;
+
 struct BoardProfile {
   Board board;
   const char *name;
@@ -261,6 +264,9 @@ struct BoardProfile {
     int8_t up;
     int8_t down;
     int8_t toggleSwitch = -1;
+    // Firmware 2.1.0 reads these (shared back/power key). Kindle: no keys.
+    int8_t back = -1;
+    int8_t power = -1;
   } input;
   ViewableInsets viewableInsets = {};
   uint16_t displayWidth = 800;
@@ -469,6 +475,9 @@ inline bool hasTouch() {
 inline bool hasHomeKey() { return isX4Pro() || isMetalioEInk4() || isEegoA4() || isMetalioEInk4Plus(); }
 inline bool hasPwmFrontlight() { return isX4Pro() || isPaperMono() || isMetalioEInk4Plus(); }
 inline bool hasI2cFrontlight() { return isEegoA4() || isPicco(); }
+// Firmware 2.1.0. Kindle: no hardware keys (touch only), so no key-remap
+// screen, no button hints and the default button mapping.
+inline bool hasHorizontalKeys() { return false; }
 
 inline void holdPowerRails() {}
 

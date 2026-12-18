@@ -107,6 +107,20 @@ lipc() { printf '%s %s = %s\n' "$1" "$2" "$(lipc-get-prop "$1" "$2" 2>&1 | head 
         [ -n "$hits" ] && printf 'open: %s %s %s\n' "${d#/proc/}" "$(cat "$d/comm" 2>/dev/null)" "$hits"
     done
 
+    section "Process groups (cgroups)"
+    # A Kindle that freezes a whole process group would stop CrossPoint with
+    # it (issue #10). Group paths and states only.
+    echo "probe: $(tr '\n' ' ' </proc/self/cgroup 2>/dev/null)"
+    for p in cvm awesome kual; do
+        for pid in $(pidof "$p" 2>/dev/null); do
+            echo "$p: $(tr '\n' ' ' <"/proc/$pid/cgroup" 2>/dev/null)"
+        done
+    done
+    grep -E ' cgroup2? ' /proc/mounts 2>/dev/null
+    find /sys/fs/cgroup -name freezer.state 2>/dev/null | head -n 30 | while read -r f; do
+        echo "$f: $(cat "$f" 2>/dev/null)"
+    done
+
     section "Jailbreak tools"
     ls /mnt/us/extensions 2>/dev/null
     for t in fbink eips lipc-set-prop lipc-wait-event evtest; do

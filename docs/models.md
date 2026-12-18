@@ -135,6 +135,63 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   it is opened; the launcher's start-up watchdog restores the Kindle UI if no
   first frame shows within 45 s. Not yet retested on the device.
 
+### Second report (v0.3.2)
+
+- Input setup now completes (power key `event0`, touch `event2` goodix-ts);
+  the grab-test removal fixed that step.
+- It then stopped in `kindleApplySettingsDefaultsOnce()`: `.kindle-library-3`
+  and `/mnt/us/.crosspoint/library.dirty` were written (same minute), but the
+  next log line never reached `crosspoint.log` and `.kindle-defaults-1` was
+  never written. The reporter's reading: a write to `/mnt/us` hangs. Their
+  `/mnt/us` is a loop-mounted vfat (`/dev/loop0` on `/dev/mmcblk1p10`,
+  offset 8192). Under Inkwell (no Amazon stack) and with `CPK_FAKE_FB` the
+  same binary goes past this point.
+- The v0.3.2 watchdog did not act (no line, frozen screen): it grepped and
+  wrote the log on `/mnt/us`, and its message came before the kill.
+- Changes after v0.3.2: start-up log in `/tmp` until the first frame
+  (`KindleStartLog.cpp`), watchdog on `/tmp` and `/proc` only with a thread
+  and kernel-stack report (`/tmp/crosspoint-watchdog.txt`, `dmesg`), cleanup
+  restores the UI before logging, trace lines before the settings writes.
+  The watchdog watches until the start-up log has moved, and the touchscreen
+  and pen are grabbed only after that.
+  Root cause still open; the next log should show the stuck call.
+- Second theory: the stops came about 0.3 s after start in two unrelated
+  kernel calls (evdev grab in v0.3.1, a vfat write in v0.3.2), and the
+  watchdog never even timed out; all of that fits the Kindle freezing the
+  process group the launcher inherits from KUAL (cgroup freezer) better than
+  a stuck driver. The launcher now logs `/proc/self/cgroup` and moves itself
+  to the top-level freezer group; the probe lists groups and freezer
+  states. A check while frozen: `grep State /proc/$(pidof crosspoint)/status`
+  and `cat /proc/$(pidof crosspoint)/cgroup`.
+
+### Third report (PR build `1df1b8d`, after v0.3.2)
+
+- Starts from KUAL under the stock UI: no freeze, log complete. Which change
+  did it (freezer-group move, /tmp start-up log, later touch grab) is not
+  known yet; the top of `crosspoint.log` ("process groups", "freezer")
+  would tell.
+- First session (settings screens only, about 3 min): Exit froze. The log
+  ended after `[kindle] exit requested from the menu` and one frame; no
+  `[kindle] bye`, no launcher cleanup, Kindle UI paused until a power-button
+  reset. Between those two lines CrossPoint only ends its loop and runs
+  `kindle_input::end()`, which releases the pen and touchscreen grabs. The
+  v0.3.1 stop on this Kindle was also right after a grab release (the old
+  power-key test). Suspect: an Amazon input handler such as `perfmgr`
+  (listed on every input device of the Scribe), which the kernel restarts
+  when a grab is released and which is active only under the stock UI.
+- Second session (book, page turns, settings, probe): Exit worked; the
+  reporter's own cleanup trace took 2 s.
+- Changes: launcher exit watchdog (FIFO, 15 s, thread report, UI back) and
+  log lines before each grab release, so the next stall names its step.
+- Probe facts: PaperWhite 4 (10th gen), Moonshine, platform Rex, FBInk
+  device_id 870 (0x366); firmware 5.18.1 (441761 025), kernel 4.1.15-lab126;
+  1072x1448, 300 dpi, stride 1088, 8 bpp, rota 3, can_rotate=0,
+  inverted=0; mxc_epdc_fb, can_wait_for_submission=1, can_wake_epdc=0,
+  hw_invert=1; touch goodix-ts on event2, 16 slots, 0..1072 x 0..1448, no
+  swap or mirror; power key `20cc000.snvs:snvs-powerkey` on event0 (also
+  `bd71827-power` on event1), KEY 116; `/sys/power/state` freeze standby
+  mem; i.MX6 SoloLite, 502 MB RAM.
+
 ## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
 
 - Firmware 5.12.2.2, Library scriptlet. No front light, no cover sensor.
@@ -147,11 +204,25 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   sends rename, new folder and move as multipart form data, and the port's
   web server read multipart text fields only on the upload route (400
   "Missing path or new name"). Fixed for all models.
-- The attached probe.txt and logs could not be read from the session
-  (GitHub attachments); the facts above come from the issue text. Not yet
-  confirmed: that this Kindle has a `/sys/class/backlight` entry (the
-  assumed cause of the light controls), and that the reported "crash" was
-  the failed rename and not CrossPoint stopping (`crosspoint_log2.txt`).
+- Probe and logs (uploaded later) confirm both causes:
+  - `/sys/class/backlight/max77696-bl` exists (max_brightness 4095), while
+    powerd answers `lipcErrNoSuchProperty` for flIntensity and
+    flMaxIntensity. The launcher's new check sets `CPK_KINDLE_NO_LIGHT=1`.
+  - The "crash" was the failed rename: `POST /rename` logged no result
+    (the missing-argument 400 is not logged), and CrossPoint kept running;
+    the user left the transfer page 16 s later.
+- Device: Freescale i.MX6SoloLite (Wario board, Bourbon), firmware 5.12.2.2,
+  kernel 3.0.35, 600x800 at 167 dpi, 8 bpp, rota 3; 254 MB RAM. Power key
+  `event0` (`max77696-onkey`), touch `event1` (`zforce2`, multitouch
+  0..599 x 0..799). Battery `max77696-battery`. A `wario_hall0/hall_detect`
+  file exists (reads 0) though the reporter says there is no cover sensor.
+  cvm and awesome both run; the launcher pauses both (power key found).
+- Also seen: a 3300x2550 PNG did not open (firmware limit of 8 megapixels per
+  image, the same on the ESP32); the CPU ran at 50-65% while the Wi-Fi page
+  was open (2% when idle): the main loop spun through handleClient(). Fixed
+  after v0.3.2 (`kindleServerWait`); under qemu 54% -> 3%.
+- v0.3.2 confirmed by the reporter: "everything looks good" (light controls
+  gone, rename works). Issue closed.
 
 ## Regression check on the PW3 and Scribe (build 097536b)
 
