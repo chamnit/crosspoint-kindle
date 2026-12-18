@@ -52,6 +52,16 @@ constexpr uint8_t kGrayWhite = 255;
 constexpr uint8_t kGrayLight = 200;
 constexpr uint8_t kGrayDark = 96;
 constexpr uint8_t kGrayBlack = 0;
+}  // namespace
+
+void HalDisplay::imageGrayLevels(uint8_t levels[4]) const {
+  levels[0] = kGrayBlack;
+  levels[1] = kGrayDark;
+  levels[2] = kGrayLight;
+  levels[3] = kGrayWhite;
+}
+
+namespace {
 
 GrayscalePreviewState grayscalePreviewState;
 std::array<uint8_t, HalDisplay::BUFFER_SIZE> frameBufferStorage{};
@@ -361,7 +371,7 @@ void HalDisplay::waitRefreshComplete() {}
 
 bool HalDisplay::supportsAsyncRefresh() const { return false; }
 
-void HalDisplay::displayWindow(int, int, int, int) {
+void HalDisplay::displayWindow(uint16_t, uint16_t, uint16_t, uint16_t, bool) {
   refreshDisplay(RefreshMode::FAST_REFRESH, false);
 }
 

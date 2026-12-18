@@ -2,8 +2,19 @@
 
 ## Unreleased
 
-Paperwhite 4: a start-up that hangs now gives the screen back and leaves a
-record of where it stopped. Less CPU on the Wi-Fi pages.
+CrossPoint firmware 2.1.0 (final). Paperwhite 4: a start-up or exit that
+hangs now gives the screen back and leaves a record of where it stopped.
+Less CPU on the Wi-Fi pages.
+
+- Firmware: CrossPoint Reader release 2.1.0 (was 2.1.0rc): 70 upstream
+  commits, mostly fixes (EPUB caching, KOReader progress, dictionary
+  lookups, glyph anti-aliasing, punctuation wrapping, up to four queued page
+  turns, a Go to % keypad, OPDS download names). Port changes for its new
+  HAL calls: `displayWindow` takes the 2.1.0 arguments (still a fast
+  refresh), `imageGrayLevels` reports the grays this port draws (0, 96, 200,
+  255) so images are dithered to them, `HalClock::utcNow` reads the system
+  clock, and no-key stubs (`hasHorizontalKeys`, `consumeTouchEdge`, the
+  back/power pins, the wake-hold argument).
 
 - Paperwhite 4 (5.18.1, stock UI, issue #10): v0.3.2 got past input setup
   but still stopped in the start-up settings step, on or right after a

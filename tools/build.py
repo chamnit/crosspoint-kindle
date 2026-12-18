@@ -112,7 +112,7 @@ SOURCE_PATCHES = {
         ("      const unsigned long idleStart = millis();\n"
          "      while (millis() - idleStart < 50) {\n"
          "        delay(10);\n"
-         "        if (gpio.rawInputActive()) break;\n"
+         "        if (gpio.rawInputActive() || gpio.consumeTouchEdge()) break;\n"
          "      }\n",
          "      kindleIdleWait();\n"),
         # "No delay" branch: while a web server runs (file transfer,
