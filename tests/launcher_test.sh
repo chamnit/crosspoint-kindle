@@ -21,8 +21,9 @@ mkdir -p "$WORK/stub" "$WORK/ext/bin" "$WORK/cg/freezer/kual"
 for c in lipc-get-prop lipc-set-prop iptables start stop; do
     printf '#!/bin/sh\nexit 1\n' >"$WORK/stub/$c"
 done
-# No Kindle UI processes, so nothing is paused.
-printf '#!/bin/sh\nexit 1\n' >"$WORK/stub/pidof"
+# No Kindle UI processes, so nothing is paused; "Xorg" is a stand-in process
+# when FAKE_XORG_PID is set.
+printf '#!/bin/sh\n[ "$1" = Xorg ] && [ -n "${FAKE_XORG_PID:-}" ] && { echo "$FAKE_XORG_PID"; exit 0; }\nexit 1\n' >"$WORK/stub/pidof"
 chmod +x "$WORK/stub/"*
 cp "$ROOT/kual/crosspoint/bin/crosspoint.sh" "$WORK/ext/bin/"
 echo THAWED >"$WORK/cg/freezer/kual/freezer.state"
@@ -105,6 +106,19 @@ for shell in $SHELLS; do
     check "exit hang: thread list in the report" has "^-- thread"
     check "exit hang: CrossPoint stopped" stopped
     check "exit hang: cleanup finished" has "== done"
+
+    # CPK_TOUCH_GRAB=0: Xorg paused while CrossPoint runs, resumed after.
+    # Named "Xorg" so busybox ash's built-in pidof (it skips the stub) finds it.
+    cp "$(command -v sleep)" "$WORK/Xorg"
+    "$WORK/Xorg" 300 & XPID=$!
+    app "echo '[kindle] first frame shown' >&2; $MOVE; echo \"xorg state: \$(awk '/^State/ {print \$2}' /proc/$XPID/status)\" >&2"
+    run "$shell" at-root FAKE_XORG_PID="$XPID" CPK_TOUCH_GRAB=0
+    check "no grab: Xorg paused" has "paused Xorg ($XPID)"
+    check "no grab: Xorg stopped while CrossPoint ran" has "xorg state: T"
+    check "no grab: Xorg resumed after" eval '[ "$(awk "/^State/ {print \$2}" /proc/$XPID/status)" != T ]'
+    run "$shell" at-root FAKE_XORG_PID="$XPID"
+    check "default: Xorg left running" eval '! has "paused Xorg"'
+    kill "$XPID" 2>/dev/null
 
     app "echo '[kindle] first frame shown' >&2; $MOVE"
     run "$shell" in-kual

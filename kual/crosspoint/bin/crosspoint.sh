@@ -114,6 +114,7 @@ lipc_get() { lipc-get-prop "$1" "$2" 2>/dev/null; }
 
 CVM_PID="$(pidof cvm)"
 AWESOME_PID="$(pidof awesome)"
+XORG_PID=""
 STATUSBAR_STOPPED=""
 OLD_LIGHT="$(lipc_get com.lab126.powerd flIntensity)"
 LIGHT_MAX="$(lipc_get com.lab126.powerd flMaxIntensity)"
@@ -164,6 +165,8 @@ cleanup() {
     fi
     # The light is shared: the Kindle keeps the level CrossPoint left.
     [ -n "$STATUSBAR_STOPPED" ] && start statusbar >/dev/null 2>&1
+    # Xorg first: the window manager and the UI talk to it.
+    [ -n "$XORG_PID" ] && kill -CONT $XORG_PID 2>/dev/null
     [ -n "$AWESOME_PID" ] && kill -CONT "$AWESOME_PID" 2>/dev/null
     lipc-set-prop com.lab126.pillow disableEnablePillow enable 2>/dev/null
     [ -n "$CVM_PID" ] && kill -CONT "$CVM_PID" 2>/dev/null
@@ -249,6 +252,21 @@ else
         # through Xorg and awesome, which is paused above, as KOReader does. The
         # pen's ink handler is kept out by CrossPoint holding the pen devices.
         echo "no cvm (newer firmware); the paused window manager keeps the UI off the screen"
+    fi
+fi
+
+# CPK_TOUCH_GRAB=0 (issue #10): CrossPoint leaves the touchscreen shared
+# instead of holding it (on the Paperwhite 4, releasing the hold at exit
+# looped in the kernel). Xorg, which reads the touchscreen for the Kindle UI,
+# is paused instead, so the UI neither sees touches nor draws. The cleanup
+# resumes it first. Not done with CPK_PAUSE_KINDLE_UI=0.
+if [ "${CPK_TOUCH_GRAB:-1}" = "0" ] && [ "$CPK_PAUSE_KINDLE_UI" != "0" ]; then
+    XORG_PID="$(pidof Xorg 2>/dev/null)"
+    if [ -n "$XORG_PID" ]; then
+        kill -STOP $XORG_PID
+        echo "paused Xorg ($XORG_PID): touchscreen shared (CPK_TOUCH_GRAB=0)"
+    else
+        echo "CPK_TOUCH_GRAB=0 but no Xorg running: the Kindle UI may see touches"
     fi
 fi
 lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null

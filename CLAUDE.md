@@ -71,7 +71,7 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
 - With a shell (USBNetwork or Wi-Fi SSH): `sh
   /mnt/us/extensions/crosspoint/bin/crosspoint.sh`. The launcher pauses `cvm`
   with SIGSTOP and its EXIT trap must always resume it. If a run hangs:
-  `killall crosspoint; kill -CONT $(pidof cvm)`.
+  `killall crosspoint; kill -CONT $(pidof Xorg) $(pidof awesome) $(pidof cvm)`.
 
 ## Invariants
 
@@ -118,6 +118,13 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
   release was also the v0.3.1 PW4 stop. Suspect: Amazon's `perfmgr` input
   handler (on every device on the Scribe), restarted by the kernel when a
   grab is released, active only under the stock UI. Unconfirmed.
+- `CPK_TOUCH_GRAB=0` (testing, for the PW4): `takeExclusive()` grabs only
+  the pens, `end()` releases the touchscreen only if it was grabbed, and the
+  launcher SIGSTOPs Xorg (which reads the touchscreen for the Kindle UI;
+  `KPPMainApp` is not paused) and resumes it first in the cleanup. On the
+  PW4 the touchscreen release at exit looped in the kernel (state R, 50-90%
+  CPU, survived SIGKILL); its touchscreen has only the evdev handler, and
+  there is no freezer cgroup, so neither earlier theory holds there.
 - The launcher leaves a cgroup freezer group for the top-level one before
   it starts anything (`leave_freezer_group`, `CPK_KEEP_CGROUP=1` = stay):
   the PW4 stops fit the Kindle freezing KUAL's group (issue #10, not yet

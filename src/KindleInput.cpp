@@ -427,12 +427,26 @@ bool begin(Orientation defaults) {
   return true;
 }
 
+// True once the touchscreen grab succeeded; end() releases only then.
+std::atomic<bool> touchGrabbed{false};
+
 void takeExclusive() {
   static std::atomic<bool> taken{false};
   if (fd < 0 || taken.exchange(true)) return;
-  // Keep touches away from the paused Kindle UI; it would replay them later.
-  if (ioctl(fd, EVIOCGRAB, 1) < 0) std::perror("[kindle] EVIOCGRAB");
   grabPens();
+  // Kindle: CPK_TOUCH_GRAB=0 leaves the touchscreen shared. The launcher then
+  // pauses Xorg instead, so the Kindle UI reads no touches. Issue #10: on the
+  // Paperwhite 4, releasing the grab at exit looped in the kernel.
+  if (const char* g = std::getenv("CPK_TOUCH_GRAB"); g && std::strcmp(g, "0") == 0) {
+    std::fprintf(stderr, "[kindle] touchscreen not held (CPK_TOUCH_GRAB=0)\n");
+    return;
+  }
+  // Keep touches away from the paused Kindle UI; it would replay them later.
+  if (ioctl(fd, EVIOCGRAB, 1) < 0) {
+    std::perror("[kindle] EVIOCGRAB");
+    return;
+  }
+  touchGrabbed.store(true);
   std::fprintf(stderr, "[kindle] touchscreen held\n");
 }
 
@@ -470,8 +484,10 @@ void end() {
   if (fd >= 0) {
     // Logged: on the PW4 under the stock UI a release of a grab looked like
     // where two stalls happened (issue #10).
-    std::fprintf(stderr, "[kindle] releasing the touchscreen\n");
-    ioctl(fd, EVIOCGRAB, 0);
+    if (touchGrabbed.exchange(false)) {
+      std::fprintf(stderr, "[kindle] releasing the touchscreen\n");
+      ioctl(fd, EVIOCGRAB, 0);
+    }
     close(fd);
     fd = -1;
   }

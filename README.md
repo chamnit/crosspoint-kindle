@@ -255,6 +255,7 @@ Remove the `#` to turn one on.
 | `CPK_DEBUG_TOUCH` | off | `1` logs every touch release. |
 | `CPK_SERVER_WAIT_MS` | `50` | Longest pause of the main loop while the Wi-Fi transfer or Calibre page is open; it wakes at once for requests and touches. `0` restores the stock busy loop (much more CPU). |
 | `CPK_KEEP_CGROUP` | `0` | `1` keeps CrossPoint in the Kindle's process group. By default the launcher leaves a freezer group, so the Kindle cannot freeze CrossPoint with it. |
+| `CPK_TOUCH_GRAB` | `1` | `0` leaves the touchscreen shared and pauses the Kindle's display server (Xorg) instead, so the Kindle UI sees no touches. Being tested for the Paperwhite 4, where releasing the touchscreen at exit could hang. |
 | `CPK_EXIT_TIMEOUT` | `15` | Seconds to wait for CrossPoint to quit after Exit. If it is still running, the launcher stops it, gives the Kindle UI back and writes where it stopped to `/tmp/crosspoint-exit-watchdog.txt` and the log. `0` waits forever. |
 | `CPK_START_TIMEOUT` | `45` | Seconds to wait for CrossPoint's first screen. If nothing shows by then, the launcher stops it, gives the Kindle UI back and writes where it stopped to `/tmp/crosspoint-watchdog.txt` and the log. `0` waits forever. |
 | `CROSSPOINT_SIM_HTTP_PORT` | `80` | File transfer port (WebSocket uses the next one). |
