@@ -118,7 +118,9 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
   release was also the v0.3.1 PW4 stop. Suspect: Amazon's `perfmgr` input
   handler (on every device on the Scribe), restarted by the kernel when a
   grab is released, active only under the stock UI. Unconfirmed.
-- `CPK_TOUCH_GRAB=0` (testing, for the PW4): `takeExclusive()` grabs only
+- `CPK_TOUCH_GRAB=0` (automatic when /proc/bus/input/devices lists
+  `goodix-ts`, i.e. the PW4; conf overrides; tested on the Scribe):
+  `takeExclusive()` grabs only
   the pens, `end()` releases the touchscreen only if it was grabbed, and the
   launcher SIGSTOPs Xorg (which reads the touchscreen for the Kindle UI;
   `KPPMainApp` is not paused) and resumes it first in the cleanup. On the

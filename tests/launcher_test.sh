@@ -30,6 +30,9 @@ echo THAWED >"$WORK/cg/freezer/kual/freezer.state"
 echo "cgroup $WORK/cg/freezer cgroup rw,relatime,freezer 0 0" >"$WORK/cg/mounts"
 printf '3:freezer:/\n' >"$WORK/cg/at-root"
 printf '3:freezer:/kual\n' >"$WORK/cg/in-kual"
+# Input device lists: the PW4's touchscreen and another one.
+printf 'I: Bus=0018\nN: Name="goodix-ts"\nH: Handlers=event2\n\n' >"$WORK/goodix"
+printf 'I: Bus=0000\nN: Name="pt_mt"\nH: Handlers=event3\n\n' >"$WORK/other-touch"
 
 # Stand-in apps. "Moving the log" mimics KindleStartLog.cpp.
 app() { printf '#!/bin/sh\n%s\n' "$1" >"$WORK/ext/bin/crosspoint"; chmod +x "$WORK/ext/bin/crosspoint"; }
@@ -43,6 +46,7 @@ run() {  # run <shell> <cgroup file> [env...]
     : >"$WORK/cg/freezer/cgroup.procs"
     (cd "$WORK" && env PATH="$WORK/stub:$PATH" CPK_DATA_DIR="$WORK/data" \
         CPK_TEST_CGROUP_SELF="$WORK/cg/$cg" CPK_TEST_MOUNTS="$WORK/cg/mounts" \
+        CPK_TEST_INPUT_DEVICES="$WORK/other-touch" \
         CPK_START_TIMEOUT=3 CPK_EXIT_TIMEOUT=3 "$@" $sh_cmd ext/bin/crosspoint.sh --foreground >/dev/null 2>&1)
     LOGF="$WORK/data/crosspoint.log"
 }
@@ -118,6 +122,12 @@ for shell in $SHELLS; do
     check "no grab: Xorg resumed after" eval '[ "$(awk "/^State/ {print \$2}" /proc/$XPID/status)" != T ]'
     run "$shell" at-root FAKE_XORG_PID="$XPID"
     check "default: Xorg left running" eval '! has "paused Xorg"'
+    run "$shell" at-root FAKE_XORG_PID="$XPID" CPK_TEST_INPUT_DEVICES="$WORK/goodix"
+    check "goodix-ts: shared mode chosen automatically" has "goodix-ts touchscreen: shared"
+    check "goodix-ts: Xorg paused" has "paused Xorg ($XPID)"
+    check "goodix-ts: Xorg resumed after" eval '[ "$(awk "/^State/ {print \$2}" /proc/$XPID/status)" != T ]'
+    run "$shell" at-root FAKE_XORG_PID="$XPID" CPK_TEST_INPUT_DEVICES="$WORK/goodix" CPK_TOUCH_GRAB=1
+    check "goodix-ts with CPK_TOUCH_GRAB=1: held as before" eval '! has "paused Xorg"'
     kill "$XPID" 2>/dev/null
 
     app "echo '[kindle] first frame shown' >&2; $MOVE"

@@ -42,9 +42,11 @@ Less CPU on the Wi-Fi pages.
 - Paperwhite 4, second exit report: CrossPoint stuck while releasing the
   touchscreen, looping inside the kernel and surviving SIGKILL; the exit
   watchdog gave the UI back, but the stuck process slowed the Kindle until
-  a reboot. New setting `CPK_TOUCH_GRAB=0` (being tested): CrossPoint does
-  not hold the touchscreen, so there is nothing to release at exit, and the
-  launcher pauses Xorg instead so the Kindle UI sees no touches.
+  a reboot. New setting `CPK_TOUCH_GRAB=0`: CrossPoint does not hold the
+  touchscreen, so there is nothing to release at exit, and the launcher
+  pauses Xorg instead so the Kindle UI sees no touches. Chosen automatically
+  on Kindles with the `goodix-ts` touchscreen (the Paperwhite 4); tested on
+  the Scribe (reading, menus, sleep and wake by button and cover, exits).
 - Tests: `tests/launcher_test.sh` runs the launcher with stand-in apps
   (normal run, early exit, hangs before and after the first frame, freezer
   group) under `sh` and BusyBox `ash`, in CI too.

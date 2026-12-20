@@ -119,6 +119,10 @@ not, so `touchQuirks` flips both touch axes at rota 1 on MediaTek (v0.2.1).
 Confirmed on the device since: light, sleep and wake (power button and
 cover; 1 = closed, as on the PW3), Wi-Fi, battery level. Not done: the pen
 as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
+- `CPK_TOUCH_GRAB=0` test (Xorg paused, touchscreen shared, pens held;
+  build `2f8d82c`, firmware 5.19 kernel 4.9.77): two launches with reading,
+  file browser, light panel, sleep and wake by power button and by cover,
+  and two exits; all clean, no watchdog.
 
 ## Paperwhite 4 (10th gen, 2018, Moonshine): first report (issue #10)
 
@@ -191,6 +195,25 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   swap or mirror; power key `20cc000.snvs:snvs-powerkey` on event0 (also
   `bd71827-power` on event1), KEY 116; `/sys/power/state` freeze standby
   mem; i.MX6 SoloLite, 502 MB RAM.
+
+### Fourth report (PR build `ea8b0f5`): exit stuck in the kernel
+
+- Exit stopped at `[kindle] releasing the touchscreen`. The exit watchdog
+  (kernel log copy) found the main thread in state R, wchan 0; the
+  framework's freeze detector then saw it at 47-88 % CPU for 3 minutes, so
+  SIGKILL did not end it: a loop in the kernel during the release. The
+  watchdog gave the UI back in 18 s, but the Kindle stayed slow (later KUAL
+  launches did nothing, log writes to `/mnt/us` stalled) until a reboot.
+- Probe (12-18): no freezer cgroup (only `memory`), so the freezer theory
+  does not apply; `goodix-ts` has only the evdev handler (`Handlers=event2`),
+  so no Amazon handler is restarted on release. `/mnt/us` is `fuse.fsp`
+  (Amazon's fsp daemon) over `/mnt/base-us`, a loop-mounted vfat. No
+  `/proc/<pid>/stack` on this kernel. `KPPMainApp` (the home UI) runs and is
+  not paused by the launcher; Xorg holds the touchscreen open.
+- Change: `CPK_TOUCH_GRAB=0` on this model (automatic, by the `goodix-ts`
+  name): the touchscreen is never held, so never released; Xorg is paused
+  instead so the Kindle UI sees no touches. Tested first on the Scribe.
+
 
 ## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
 

@@ -255,6 +255,20 @@ else
     fi
 fi
 
+# Touchscreen hold, chosen automatically unless crosspoint.conf sets
+# CPK_TOUCH_GRAB: off (0) on Kindles whose touchscreen is "goodix-ts" (the
+# Paperwhite 4), where releasing the hold at exit looped in the kernel
+# (issue #10); on (1) elsewhere. The shared mode was tested on the Scribe
+# (same Xorg/KPPMainApp stack): reading, menus, sleep and wake by button and
+# cover, two exits, all clean.
+INPUT_DEVICES="${CPK_TEST_INPUT_DEVICES:-/proc/bus/input/devices}"
+if [ -z "${CPK_TOUCH_GRAB:-}" ]; then
+    if grep -q '^N: Name="goodix-ts"' "$INPUT_DEVICES" 2>/dev/null; then
+        export CPK_TOUCH_GRAB=0
+        echo "goodix-ts touchscreen: shared, not held (CPK_TOUCH_GRAB=0, automatic)"
+    fi
+fi
+
 # CPK_TOUCH_GRAB=0 (issue #10): CrossPoint leaves the touchscreen shared
 # instead of holding it (on the Paperwhite 4, releasing the hold at exit
 # looped in the kernel). Xorg, which reads the touchscreen for the Kindle UI,
