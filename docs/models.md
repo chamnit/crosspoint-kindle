@@ -119,10 +119,11 @@ not, so `touchQuirks` flips both touch axes at rota 1 on MediaTek (v0.2.1).
 Confirmed on the device since: light, sleep and wake (power button and
 cover; 1 = closed, as on the PW3), Wi-Fi, battery level. Not done: the pen
 as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
-- `CPK_TOUCH_GRAB=0` test (Xorg paused, touchscreen shared, pens held;
+- Shared-touchscreen test (Xorg paused, touchscreen not held, pens held;
   build `2f8d82c`, firmware 5.19 kernel 4.9.77): two launches with reading,
   file browser, light panel, sleep and wake by power button and by cover,
-  and two exits; all clean, no watchdog.
+  and two exits; no hang. (The mode was later removed: on the PW4 the
+  resumed Xorg replayed every tap.)
 
 ## Paperwhite 4 (10th gen, 2018, Moonshine): first report (issue #10)
 
@@ -231,6 +232,21 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
 - "Press Library, but it goes to the first book": Home taps at x 0.075 and
   0.088 were read as Back (left strip), and Back on Home opens the current
   book. Fix: no left-strip Back on Home.
+
+### After the fifth report: KOReader's way
+
+- KOReader (`platform/kindle/koreader.sh`, `frontend/device/kindle/`,
+  `koreader-base/input/input.c`) on 5.x (upstart) Kindles: stops pillow and
+  SIGSTOPs only awesome; cvm keeps running (it is stopped only on legacy
+  SysV Kindles); never sets preventScreenSaver; never opens the power-key
+  devices; holds the touchscreen with EVIOCGRAB and releases it at exit as
+  we do; follows powerd's goingToScreenSaver / outOfScreenSaver /
+  readyToSuspend / wakeupFromSuspend events (lipc-wait-event) and asks for
+  sleep with powerd's `powerButton` property.
+- So the PW4 now runs in `CPK_KINDLE_MODE=koreader` (automatic): our
+  remaining differences from KOReader (cvm paused, power key read,
+  screensaver blocked) are gone there. The Xorg-pause mode and its queue
+  flush were removed.
 
 
 ## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)

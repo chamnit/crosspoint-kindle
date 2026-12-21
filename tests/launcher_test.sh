@@ -21,18 +21,20 @@ mkdir -p "$WORK/stub" "$WORK/ext/bin" "$WORK/cg/freezer/kual"
 for c in lipc-get-prop lipc-set-prop iptables start stop; do
     printf '#!/bin/sh\nexit 1\n' >"$WORK/stub/$c"
 done
-# No Kindle UI processes, so nothing is paused; "Xorg" is a stand-in process
-# when FAKE_XORG_PID is set.
-printf '#!/bin/sh\n[ "$1" = Xorg ] && [ -n "${FAKE_XORG_PID:-}" ] && { echo "$FAKE_XORG_PID"; exit 0; }\nexit 1\n' >"$WORK/stub/pidof"
+# No Kindle UI processes, so nothing is paused.
+printf '#!/bin/sh\nexit 1\n' >"$WORK/stub/pidof"
 chmod +x "$WORK/stub/"*
 cp "$ROOT/kual/crosspoint/bin/crosspoint.sh" "$WORK/ext/bin/"
 echo THAWED >"$WORK/cg/freezer/kual/freezer.state"
 echo "cgroup $WORK/cg/freezer cgroup rw,relatime,freezer 0 0" >"$WORK/cg/mounts"
 printf '3:freezer:/\n' >"$WORK/cg/at-root"
 printf '3:freezer:/kual\n' >"$WORK/cg/in-kual"
-# Input device lists: the PW4's touchscreen and another one.
-printf 'I: Bus=0018\nN: Name="goodix-ts"\nH: Handlers=event2\n\n' >"$WORK/goodix"
-printf 'I: Bus=0000\nN: Name="pt_mt"\nH: Handlers=event3\n\n' >"$WORK/other-touch"
+# Input device lists (with a power key device unless named so): the PW4's
+# touchscreen, another one, and a Kindle without a power key device.
+PKEY='I: Bus=0019\nN: Name="powerkey"\nH: Handlers=kbd event0\nB: EV=3\nB: KEY=100000 0 0 0\n\n'
+printf "${PKEY}"'I: Bus=0018\nN: Name="goodix-ts"\nH: Handlers=event2\n\n' >"$WORK/goodix"
+printf "${PKEY}"'I: Bus=0000\nN: Name="pt_mt"\nH: Handlers=event3\n\n' >"$WORK/other-touch"
+printf 'I: Bus=0000\nN: Name="zforce2"\nH: Handlers=event1\nB: KEY=0\n\n' >"$WORK/no-power-key"
 
 # Stand-in apps. "Moving the log" mimics KindleStartLog.cpp.
 app() { printf '#!/bin/sh\n%s\n' "$1" >"$WORK/ext/bin/crosspoint"; chmod +x "$WORK/ext/bin/crosspoint"; }
@@ -111,24 +113,21 @@ for shell in $SHELLS; do
     check "exit hang: CrossPoint stopped" stopped
     check "exit hang: cleanup finished" has "== done"
 
-    # CPK_TOUCH_GRAB=0: Xorg paused while CrossPoint runs, resumed after.
-    # Named "Xorg" so busybox ash's built-in pidof (it skips the stub) finds it.
-    cp "$(command -v sleep)" "$WORK/Xorg"
-    "$WORK/Xorg" 300 & XPID=$!
-    app "echo '[kindle] first frame shown' >&2; $MOVE; echo \"xorg state: \$(awk '/^State/ {print \$2}' /proc/$XPID/status)\" >&2"
-    run "$shell" at-root FAKE_XORG_PID="$XPID" CPK_TOUCH_GRAB=0
-    check "no grab: Xorg paused" has "paused Xorg ($XPID)"
-    check "no grab: Xorg stopped while CrossPoint ran" has "xorg state: T"
-    check "no grab: Xorg resumed after" eval '[ "$(awk "/^State/ {print \$2}" /proc/$XPID/status)" != T ]'
-    run "$shell" at-root FAKE_XORG_PID="$XPID"
-    check "default: Xorg left running" eval '! has "paused Xorg"'
-    run "$shell" at-root FAKE_XORG_PID="$XPID" CPK_TEST_INPUT_DEVICES="$WORK/goodix"
-    check "goodix-ts: shared mode chosen automatically" has "goodix-ts touchscreen: shared"
-    check "goodix-ts: Xorg paused" has "paused Xorg ($XPID)"
-    check "goodix-ts: Xorg resumed after" eval '[ "$(awk "/^State/ {print \$2}" /proc/$XPID/status)" != T ]'
-    run "$shell" at-root FAKE_XORG_PID="$XPID" CPK_TEST_INPUT_DEVICES="$WORK/goodix" CPK_TOUCH_GRAB=1
-    check "goodix-ts with CPK_TOUCH_GRAB=1: held as before" eval '! has "paused Xorg"'
-    kill "$XPID" 2>/dev/null
+    # Kindle mode: koreader on the PW4 (goodix-ts) and where no device has
+    # the power key; classic elsewhere; crosspoint.conf overrides.
+    app "echo '[kindle] first frame shown' >&2; $MOVE; echo \"powerd sleep: \${CPK_POWERD_SLEEP:-unset}\" >&2"
+    run "$shell" at-root
+    check "mode: classic by default" has "mode: classic (default)"
+    check "mode: classic keeps CrossPoint's own power key" has "powerd sleep: unset"
+    run "$shell" at-root CPK_TEST_INPUT_DEVICES="$WORK/goodix"
+    check "mode: koreader on goodix-ts (PW4)" has "mode: koreader (Paperwhite 4"
+    check "mode: koreader leaves sleep to powerd" has "powerd sleep: 1"
+    run "$shell" at-root CPK_TEST_INPUT_DEVICES="$WORK/no-power-key"
+    check "mode: koreader without a power key device" has "mode: koreader (no power key device)"
+    run "$shell" at-root CPK_KINDLE_MODE=koreader
+    check "mode: koreader when set in crosspoint.conf" has "mode: koreader (set in crosspoint.conf)"
+    run "$shell" at-root CPK_TEST_INPUT_DEVICES="$WORK/goodix" CPK_KINDLE_MODE=classic
+    check "mode: classic when set, even on goodix-ts" has "mode: classic (set in crosspoint.conf)"
 
     app "echo '[kindle] first frame shown' >&2; $MOVE"
     run "$shell" in-kual

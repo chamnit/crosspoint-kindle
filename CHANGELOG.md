@@ -39,21 +39,25 @@ Less CPU on the Wi-Fi pages.
   running 15 s later (`CPK_EXIT_TIMEOUT`), the launcher records its threads
   in `/tmp/crosspoint-exit-watchdog.txt` and the kernel log, stops it and
   gives the Kindle UI back. Log lines before each grab release.
-- Paperwhite 4, second exit report: CrossPoint stuck while releasing the
-  touchscreen, looping inside the kernel and surviving SIGKILL; the exit
-  watchdog gave the UI back, but the stuck process slowed the Kindle until
-  a reboot. New setting `CPK_TOUCH_GRAB=0`: CrossPoint does not hold the
-  touchscreen, so there is nothing to release at exit, and the launcher
-  pauses Xorg instead so the Kindle UI sees no touches. Chosen automatically
-  on Kindles with the `goodix-ts` touchscreen (the Paperwhite 4); tested on
-  the Scribe (reading, menus, sleep and wake by button and cover, exits).
-- Paperwhite 4, third test (shared touchscreen): start and exit worked, but
-  (1) every tap made in CrossPoint replayed into the Kindle UI after Exit:
-  the paused Xorg kept them queued. CrossPoint now overflows that queue at
-  Exit with harmless events (no touch begins), so the kernel drops it.
-  (2) The power button did nothing: the PW4 has two power-key devices and
-  the button is on the second. CrossPoint now reads every power-key device
-  and counts a press seen on several once.
+- Paperwhite 4, second exit report: CrossPoint got stuck while releasing
+  the touchscreen, looping inside the kernel and surviving SIGKILL; the exit
+  watchdog gave the UI back, but the Kindle stayed slow until a reboot. On
+  the same Kindle KOReader holds and releases the touchscreen the same way
+  and works, so the PW4 now runs the way KOReader does (below). A shared-
+  touchscreen workaround tried in between (pausing Xorg) is gone: the paused
+  Xorg replayed every CrossPoint tap into the Kindle UI after Exit.
+- New `CPK_KINDLE_MODE`. `koreader`, as KOReader runs on 5.x Kindles: only
+  the window manager is paused, the framework (cvm) keeps running, powerd
+  owns the power button, the cover and sleep (CrossPoint shows its own
+  sleep screen on powerd's screensaver event and never opens the power-key
+  devices), and powerd's screensaver is not blocked. `classic`: the
+  behaviour so far. Automatic: `koreader` on the Paperwhite 4 (`goodix-ts`
+  touchscreen) and on Kindles without a power-key input device (8th gen, as
+  since v0.3.2), `classic` elsewhere. This also fixes the PW4's power
+  button, which powerd ignored while CrossPoint blocked its screensaver.
+- Power key, classic mode: every device that reports it is read (some
+  Kindles have two; the PW4's button arrives on its second), and a press
+  seen on several devices counts once.
 - Home: the left 10% of the screen is no longer Back there. Home's rows
   start in that strip, so a tap on Library near its icon was read as Back,
   which on Home opens the current book.

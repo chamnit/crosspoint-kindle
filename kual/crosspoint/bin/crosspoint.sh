@@ -114,7 +114,6 @@ lipc_get() { lipc-get-prop "$1" "$2" 2>/dev/null; }
 
 CVM_PID="$(pidof cvm)"
 AWESOME_PID="$(pidof awesome)"
-XORG_PID=""
 STATUSBAR_STOPPED=""
 OLD_LIGHT="$(lipc_get com.lab126.powerd flIntensity)"
 LIGHT_MAX="$(lipc_get com.lab126.powerd flMaxIntensity)"
@@ -165,8 +164,6 @@ cleanup() {
     fi
     # The light is shared: the Kindle keeps the level CrossPoint left.
     [ -n "$STATUSBAR_STOPPED" ] && start statusbar >/dev/null 2>&1
-    # Xorg first: the window manager and the UI talk to it.
-    [ -n "$XORG_PID" ] && kill -CONT $XORG_PID 2>/dev/null
     [ -n "$AWESOME_PID" ] && kill -CONT "$AWESOME_PID" 2>/dev/null
     lipc-set-prop com.lab126.pillow disableEnablePillow enable 2>/dev/null
     [ -n "$CVM_PID" ] && kill -CONT "$CVM_PID" 2>/dev/null
@@ -199,6 +196,7 @@ sleep 1
 # 0 and up. Checked as both 32-bit (word 3, bit 20) and 64-bit (word 1,
 # bit 52) words, so a misread never takes the pause away from a model with
 # a power key (PW3, Scribe).
+INPUT_DEVICES="${CPK_TEST_INPUT_DEVICES:-/proc/bus/input/devices}"
 has_power_key() {
     awk '
         function bit(w, n,   d) {   # bit n of hex word w
@@ -213,15 +211,36 @@ has_power_key() {
             if (n >= 2 && length(w[n - 1]) > 8 && bit(w[n - 1], 52)) found = 1
         }
         END { exit found ? 0 : 1 }
-    ' /proc/bus/input/devices 2>/dev/null
+    ' "$INPUT_DEVICES" 2>/dev/null
 }
-# Kindle 8th gen: no input device has the power key, and its presses reach
-# powerd only through the framework. Leave cvm running there, so the button
-# and the cover work (CrossPoint then shows its own sleep screen).
-if [ -z "$CPK_PAUSE_KINDLE_UI" ] && [ -n "$CVM_PID" ] && [ -r /proc/bus/input/devices ] &&
-   ! has_power_key; then
-    CPK_PAUSE_KINDLE_UI=wm
-    echo "no power key device: framework left running for powerd"
+# How CrossPoint shares the Kindle (CPK_KINDLE_MODE in crosspoint.conf):
+#  koreader  As KOReader runs on 5.x Kindles: pause only the window manager,
+#            leave the framework (cvm) running, let powerd own the power
+#            button, the cover and sleep (CrossPoint shows its own sleep
+#            screen on powerd's goingToScreenSaver and never opens the power
+#            key devices), no preventScreenSaver.
+#  classic   Pause the window manager and cvm, block powerd's screensaver,
+#            read the power key and the cover, and suspend the Kindle itself.
+# Unset: koreader where no input device has the power key (Kindle 8th gen:
+# its button reaches powerd only through cvm) and on the Paperwhite 4
+# ("goodix-ts" touchscreen; issue #10: the classic mode hung there, while
+# KOReader, which runs this way, works); classic elsewhere for now.
+case "${CPK_KINDLE_MODE:-}" in
+    koreader|classic) KINDLE_MODE="$CPK_KINDLE_MODE"; MODE_WHY="set in crosspoint.conf" ;;
+    *)
+        if [ -r "$INPUT_DEVICES" ] && ! has_power_key; then
+            KINDLE_MODE=koreader; MODE_WHY="no power key device"
+        elif grep -q '^N: Name="goodix-ts"' "$INPUT_DEVICES" 2>/dev/null; then
+            KINDLE_MODE=koreader; MODE_WHY="Paperwhite 4 (goodix-ts touchscreen)"
+        else
+            KINDLE_MODE=classic; MODE_WHY="default"
+        fi
+        ;;
+esac
+echo "mode: $KINDLE_MODE ($MODE_WHY)"
+if [ "$KINDLE_MODE" = "koreader" ]; then
+    export CPK_POWERD_SLEEP=1
+    [ -z "$CPK_PAUSE_KINDLE_UI" ] && CPK_PAUSE_KINDLE_UI=wm
 fi
 # CPK_PAUSE_KINDLE_UI=0 (crosspoint.conf) leaves the window manager and the
 # framework running. On the Kindle 8th gen the power button reaches powerd
@@ -255,35 +274,9 @@ else
     fi
 fi
 
-# Touchscreen hold, chosen automatically unless crosspoint.conf sets
-# CPK_TOUCH_GRAB: off (0) on Kindles whose touchscreen is "goodix-ts" (the
-# Paperwhite 4), where releasing the hold at exit looped in the kernel
-# (issue #10); on (1) elsewhere. The shared mode was tested on the Scribe
-# (same Xorg/KPPMainApp stack): reading, menus, sleep and wake by button and
-# cover, two exits, all clean.
-INPUT_DEVICES="${CPK_TEST_INPUT_DEVICES:-/proc/bus/input/devices}"
-if [ -z "${CPK_TOUCH_GRAB:-}" ]; then
-    if grep -q '^N: Name="goodix-ts"' "$INPUT_DEVICES" 2>/dev/null; then
-        export CPK_TOUCH_GRAB=0
-        echo "goodix-ts touchscreen: shared, not held (CPK_TOUCH_GRAB=0, automatic)"
-    fi
-fi
-
-# CPK_TOUCH_GRAB=0 (issue #10): CrossPoint leaves the touchscreen shared
-# instead of holding it (on the Paperwhite 4, releasing the hold at exit
-# looped in the kernel). Xorg, which reads the touchscreen for the Kindle UI,
-# is paused instead, so the UI neither sees touches nor draws. The cleanup
-# resumes it first. Not done with CPK_PAUSE_KINDLE_UI=0.
-if [ "${CPK_TOUCH_GRAB:-1}" = "0" ] && [ "$CPK_PAUSE_KINDLE_UI" != "0" ]; then
-    XORG_PID="$(pidof Xorg 2>/dev/null)"
-    if [ -n "$XORG_PID" ]; then
-        kill -STOP $XORG_PID
-        echo "paused Xorg ($XORG_PID): touchscreen shared (CPK_TOUCH_GRAB=0)"
-    else
-        echo "CPK_TOUCH_GRAB=0 but no Xorg running: the Kindle UI may see touches"
-    fi
-fi
-lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
+# Classic mode keeps powerd's screensaver off while CrossPoint runs (it
+# sleeps the Kindle itself); in koreader mode powerd keeps it.
+[ "$KINDLE_MODE" = "classic" ] && lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
 
 # Wi-Fi draws power even when idle. Turn the radio off while CrossPoint runs;
 # CrossPoint turns it on for its network screens (file transfer) and the

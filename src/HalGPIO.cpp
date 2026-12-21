@@ -798,6 +798,8 @@ static bool powerReleasePending = false;
 // sleeps the Kindle itself (kindleSleepUntilWake).
 std::atomic<bool> kindleScreensaverUp{false};  // set/cleared by SIGUSR2/SIGUSR1
 std::atomic<unsigned> kindleScreensaverRaised{0};  // SIGUSR2 count
+// Also the KOReader-style mode (launcher CPK_KINDLE_MODE=koreader): there
+// CrossPoint does not open the power key devices, so this is true as well.
 static bool powerdOwnsSleep() {
   return !kindle_input::hasPowerKey() && !std::getenv("CPK_FAKE_FB");
 }

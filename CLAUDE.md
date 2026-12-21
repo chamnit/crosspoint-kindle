@@ -115,27 +115,23 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
   gives CrossPoint CPK_EXIT_TIMEOUT (15 s) to end, then reports, kills and
   signals the launcher like the start-up watchdog. One PW4 exit stopped
   before "bye", where `kindle_input::end()` releases the grabs; a grab
-  release was also the v0.3.1 PW4 stop. Suspect: Amazon's `perfmgr` input
-  handler (on every device on the Scribe), restarted by the kernel when a
-  grab is released, active only under the stock UI. Unconfirmed.
+  release was also the v0.3.1 PW4 stop. Not `perfmgr` (the PW4 touchscreen
+  has only the evdev handler); see the Kindle mode bullet.
 - Power key: every device reporting KEY_POWER is read (`keyFds`; the PW4
   has `snvs-powerkey` and `bd71827-power`, and its button arrives on the
   second); a press seen on several devices is passed on once (`powerDown`).
-- Shared touchscreen: at exit `kindle_input::end()` writes ~8192 packets
-  (one pressure/size value toggled on the last, empty MT slot) to the
-  touchscreen while Xorg is still paused, overflowing Xorg's evdev buffer so
-  the kernel drops the touches queued for it; without this the resumed Xorg
-  replayed every CrossPoint tap into the Kindle UI (PW4: 51). Not on a
-  watchdog kill.
-- `CPK_TOUCH_GRAB=0` (automatic when /proc/bus/input/devices lists
-  `goodix-ts`, i.e. the PW4; conf overrides; tested on the Scribe):
-  `takeExclusive()` grabs only
-  the pens, `end()` releases the touchscreen only if it was grabbed, and the
-  launcher SIGSTOPs Xorg (which reads the touchscreen for the Kindle UI;
-  `KPPMainApp` is not paused) and resumes it first in the cleanup. On the
-  PW4 the touchscreen release at exit looped in the kernel (state R, 50-90%
-  CPU, survived SIGKILL); its touchscreen has only the evdev handler, and
-  there is no freezer cgroup, so neither earlier theory holds there.
+- Kindle mode (`CPK_KINDLE_MODE`, launcher): `koreader` = as KOReader on
+  5.x: pause only awesome (`CPK_PAUSE_KINDLE_UI=wm`), cvm keeps running, no
+  preventScreenSaver, `CPK_POWERD_SLEEP=1` so `kindle_input::begin()` opens
+  no power-key device and `powerdOwnsSleep()` is true (the 8th-gen path:
+  goingToScreenSaver -> own sleep screen -> powerd suspends). `classic` =
+  pause awesome and cvm, block powerd's screensaver, read power key and
+  cover, suspend via /sys/power/state. Auto: koreader on `goodix-ts` (PW4)
+  and without a KEY_POWER device; classic elsewhere. KOReader grabs and
+  releases the touchscreen like us and works on the PW4, so its hang there
+  (touchscreen release looping in the kernel: state R, survived SIGKILL)
+  points at what only classic does. A shared-touchscreen mode that paused
+  Xorg instead was removed: Xorg replayed all queued taps when resumed.
 - The launcher leaves a cgroup freezer group for the top-level one before
   it starts anything (`leave_freezer_group`, `CPK_KEEP_CGROUP=1` = stay):
   the PW4 stops fit the Kindle freezing KUAL's group (issue #10, not yet
@@ -167,7 +163,8 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
 
 ## Sleep, power, Wi-Fi
 
-- No power button device (Kindle 8th gen): powerd owns all sleep
+- No power button device (Kindle 8th gen), or `CPK_KINDLE_MODE=koreader`
+  (automatic on the PW4): powerd owns all sleep
   (`powerdOwnsSleep()` in HalGPIO.cpp). CrossPoint sets preventScreenSaver
   back to 0, leaves the cover to powerd (no hall polling), sends its own
   sleep requests to powerd (`powerButton 1`, then waits for the screensaver
