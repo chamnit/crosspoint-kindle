@@ -164,7 +164,7 @@ Hold the Kindle upright (portrait). Strips are 1/12 of the screen height.
 | --- | --- | --- |
 | Top strip | Centre third: **light**. Corners: like the page below | Left: header **←** back. Centre third: **light** |
 | Bottom strip | Centre third: **reader menu**. Corners: like the page above | — |
-| Left side | Left third: **previous page** | Left 10%: **Back** |
+| Left side | Left third: **previous page** | Left 10%: **Back** (not on Home) |
 | Everything else | **Next page** | Tap a row |
 
 | Gesture | |

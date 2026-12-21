@@ -47,6 +47,16 @@ Less CPU on the Wi-Fi pages.
   pauses Xorg instead so the Kindle UI sees no touches. Chosen automatically
   on Kindles with the `goodix-ts` touchscreen (the Paperwhite 4); tested on
   the Scribe (reading, menus, sleep and wake by button and cover, exits).
+- Paperwhite 4, third test (shared touchscreen): start and exit worked, but
+  (1) every tap made in CrossPoint replayed into the Kindle UI after Exit:
+  the paused Xorg kept them queued. CrossPoint now overflows that queue at
+  Exit with harmless events (no touch begins), so the kernel drops it.
+  (2) The power button did nothing: the PW4 has two power-key devices and
+  the button is on the second. CrossPoint now reads every power-key device
+  and counts a press seen on several once.
+- Home: the left 10% of the screen is no longer Back there. Home's rows
+  start in that strip, so a tap on Library near its icon was read as Back,
+  which on Home opens the current book.
 - Tests: `tests/launcher_test.sh` runs the launcher with stand-in apps
   (normal run, early exit, hangs before and after the first frame, freezer
   group) under `sh` and BusyBox `ash`, in CI too.

@@ -53,6 +53,7 @@ void scheduleSimulatorScreenshot(const std::string &path);
 
 void kindleTouchUp(float nx, float ny);  // below; shared by real and scripted taps
 static bool readerActive = false;    // see kindleSetActivity()
+static bool homeActive = false;      // see kindleSetActivity()
 static bool keyboardActive = false;
 
 // Desktop simulator keyboard mapping (kept from the simulator; the Kindle
@@ -721,6 +722,7 @@ static void panelToLogical(float u, float v, float &logicalNx,
 void kindleSetActivity(const char *name, bool reader) {
   readerActive = reader;
   keyboardActive = name && std::strstr(name, "Keyboard") != nullptr;
+  homeActive = name && std::strcmp(name, "Home") == 0;
 }
 
 // Menus: a tap in the left 10% (below the top strip) is Back. Press now,
@@ -735,8 +737,10 @@ static void pollKindleScreensaver();
 static unsigned long backPressedFrame = 0;
 static bool backPending = false;
 
+// Not on Home: its menu rows start inside the strip, and Back there opens the
+// current book (PW4 report: "press Library, but it goes to the first book").
 static bool isBackStripTap(float logicalNx, float logicalNy) {
-  return !readerActive && !keyboardActive && logicalNx < kBackStripFrac &&
+  return !readerActive && !keyboardActive && !homeActive && logicalNx < kBackStripFrac &&
          logicalNy >= kTopStripFrac && !touchState.movedBeyondTapSlop &&
          !touchState.suppressed;
 }

@@ -214,6 +214,24 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   name): the touchscreen is never held, so never released; Xorg is paused
   instead so the Kindle UI sees no touches. Tested first on the Scribe.
 
+### Fifth report (PR build `acaa2a7`): shared touchscreen
+
+- Start, reading (three books) and exit worked; the Kindle UI was back about
+  7 s after Exit; no watchdog.
+- Touch replay: CrossPoint logged 51 touches; the paused Xorg logged none,
+  then 51 `Sending button 1 down` right after it was resumed, so every tap
+  went into the Kindle UI at its CrossPoint position. Three
+  `LipcException: propertyValue cannot be null` from `KppLibraryActionHelper`
+  in the same second (cause unknown). Fix: flush Xorg's evdev queue at exit
+  by overflowing it with injected events.
+- Power button: powerd logged both presses ("Prevent screen saver set.
+  Ignoring power button"); crosspoint.log had none. CrossPoint read only
+  `event0` (`snvs-powerkey`); the button must come through `event1`
+  (`bd71827-power`). Fix: read every KEY_POWER device.
+- "Press Library, but it goes to the first book": Home taps at x 0.075 and
+  0.088 were read as Back (left strip), and Back on Home opens the current
+  book. Fix: no left-strip Back on Home.
+
 
 ## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
 

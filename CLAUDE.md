@@ -118,6 +118,15 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
   release was also the v0.3.1 PW4 stop. Suspect: Amazon's `perfmgr` input
   handler (on every device on the Scribe), restarted by the kernel when a
   grab is released, active only under the stock UI. Unconfirmed.
+- Power key: every device reporting KEY_POWER is read (`keyFds`; the PW4
+  has `snvs-powerkey` and `bd71827-power`, and its button arrives on the
+  second); a press seen on several devices is passed on once (`powerDown`).
+- Shared touchscreen: at exit `kindle_input::end()` writes ~8192 packets
+  (one pressure/size value toggled on the last, empty MT slot) to the
+  touchscreen while Xorg is still paused, overflowing Xorg's evdev buffer so
+  the kernel drops the touches queued for it; without this the resumed Xorg
+  replayed every CrossPoint tap into the Kindle UI (PW4: 51). Not on a
+  watchdog kill.
 - `CPK_TOUCH_GRAB=0` (automatic when /proc/bus/input/devices lists
   `goodix-ts`, i.e. the PW4; conf overrides; tested on the Scribe):
   `takeExclusive()` grabs only
@@ -141,7 +150,8 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
 ## Input
 
 - Touch layout is in the README table. `HalGPIO::wasSwipe` passes swipes in
-  every direction. Menus' left 10% = Back (synthesized in `kindleTouchUp`,
+  every direction. Menus' left 10% = Back, except on Home, whose rows start
+  in the strip (synthesized in `kindleTouchUp`,
   not in the reader or keyboards). Two-finger tap = Home (`KindleInput.cpp`);
   longer two-finger holds do nothing. The only exit is Home > "Exit
   CrossPoint..." (patched `HomeActivity.cpp`, with confirmation).
