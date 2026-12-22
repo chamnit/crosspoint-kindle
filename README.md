@@ -71,8 +71,8 @@ A summary of everything changed on top of CrossPoint and its simulator.
 - One static ARM binary (Cortex-A9, musl). It runs on both the older
   soft-float and newer hard-float Kindle firmware.
 - A KUAL launcher pauses the Kindle UI while CrossPoint runs. It stops the
-  status bar (no clock drawn over CrossPoint), keeps the Kindle screensaver
-  away, and opens the firewall for file transfer. When CrossPoint exits or
+  status bar (no clock drawn over CrossPoint) and opens the firewall for
+  file transfer. When CrossPoint exits or
   crashes, it puts all of that back.
 - Leave from Home → **Exit CrossPoint…** (asks first).
 
@@ -287,11 +287,11 @@ Remove the `#` to turn one on.
 
 - **Nothing happens when I tap a page:** update to v0.1.0 or later (page taps
   can no longer be switched off by a reset setting).
-- **Sleep or wake misbehaves:** the log records every power-button press
-  (`power key down/up`), each suspend (`resumed after N s suspended`) and what
-  woke it (`interrupts during suspend`). If presses are not logged at all, the
-  Kindle itself is not delivering them; a forced restart (hold power 20–40 s)
-  has fixed that before.
+- **Sleep or wake misbehaves:** the log records the Kindle's sleep events
+  (`[powerd] ...`). Try `CPK_KINDLE_MODE=classic` in `crosspoint.conf`,
+  where CrossPoint handles sleep itself and logs every power-button press
+  (`power key down/up`) and suspend (`resumed after N s suspended`). A forced
+  restart (hold power 20–40 s) has fixed a dead button before.
 - **CrossPoint won't start:** check `crosspoint/crosspoint.log`. Exit code 3
   means no display, 4 means no touchscreen. The Kindle UI comes back either
   way.
