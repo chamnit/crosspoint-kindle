@@ -31,7 +31,7 @@ Kept up to date from test reports.
 | Kindle (8th gen, 2016) | ✅ Works | Firmware 5.16.2.1.1, KUAL or Library scriptlet. Reading, touch, images, Wi-Fi transfer (`crosspoint.local` too) and the power button with CrossPoint's own sleep screen work. No front light on this model |
 | Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. The light went off while CrossPoint ran; the next version shares the Kindle's light. Sleep, cover and Wi-Fi not yet reported |
 | Kindle (7th gen, 2014) | ✅ Works | Firmware 5.12.2.2, Library scriptlet. Reading, touch, images, power button sleep, Wi-Fi transfer (rename too) and exit work on v0.3.2. No front light (no light controls since v0.3.2) and no cover sensor |
-| Paperwhite 4 (10th gen, 2018) | ⚠️ Being fixed | Firmware 5.18.1, KUAL. v0.3.1 and v0.3.2 froze at start. Test builds since then start and read, but exit could hang and the power button did nothing. The KOReader-style mode, meant to fix both, is not yet tested on this model |
+| Paperwhite 4 (10th gen, 2018) | ⚠️ Needs a test | Firmware 5.18.1, KUAL. Up to v0.3.2 it froze at start; reading and sleeping with the power button work since. The cause of the freezes is found and fixed, but not yet confirmed on this model |
 | Any other Kindle with firmware 5.x | ❔ Untested | Worth a try: screen size, touch and paths are detected at startup, and CrossPoint shares the Kindle the way KOReader does |
 
 Facts per model are in [docs/models.md](docs/models.md).

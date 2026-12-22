@@ -251,6 +251,25 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   in `crosspoint.conf`): both work fine. It is now the default on every
   model; `classic` stays as a setting.
 
+### Sixth report (build `e048c6b`, KOReader-style mode): cause found
+
+- Start, reading and sleep by power button worked. After the wake the screen
+  stayed as it was. The log ends at `[powerd] ... goingToScreenSaver 2`;
+  52 s later `crosspoint` was in state R at 52.9 % CPU and a launcher shell
+  in state D.
+- Cause: CVE-2015-8785. `fuse_fill_write_pages()` in 4.1.15 (checked in the
+  source; also in 3.0.35; fixed order in 4.9.77) never moves past an empty
+  first `writev()` segment if copying the second one faults. musl passes an
+  empty first segment for every unbuffered write, and does not touch a
+  constant message before writing it. The shell in state D was waiting for
+  the lock of `crosspoint.log` that the looping write held.
+- Every stop fits: the next line was always a constant message printed for
+  the first time (`power key is free`, `library index marked for rebuild`,
+  `bye` twice, `Kindle screensaver: showing ...`). The touchscreen release,
+  the freezer and the paused cvm, suspected above, were not the cause.
+- Fix: `src/KindleStdioWrite.c`. Not confirmed on a PW4: the reporter has
+  stopped testing the stock UI.
+
 ## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
 
 - Firmware 5.12.2.2, Library scriptlet. No front light, no cover sensor.

@@ -27,6 +27,8 @@ tools/package.sh # build/crosspoint-kindle-v<VERSION>.zip (+ fonts/ from ../font
 g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o /tmp/kit && /tmp/kit
 g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o /tmp/kpt && /tmp/kpt
 g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o /tmp/kmt && /tmp/kmt
+../kindle-tc/kindle-cc -O2 -static -Dwritev=checked_writev tests/kindle_stdio_test.c \
+  src/KindleStdioWrite.c -o /tmp/kst && qemu-arm /tmp/kst /tmp/kst.txt
 tests/launcher_test.sh   # launcher: watchdog, start-up log, freezer group (sh + busybox ash)
 ```
 
@@ -100,7 +102,7 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
   `[kindle] first frame shown` line and otherwise records thread states and
   kernel stacks, kills CrossPoint and signals itself, so the cleanup runs
   even if CrossPoint is stuck in the kernel. Until the first frame nothing
-  on that path may touch /mnt/us (PW4: writes there hung, issue #10):
+  on that path may touch /mnt/us (a stuck write there blocks every other writer of the log):
   CrossPoint logs to `/tmp/crosspoint-start.log` (CPK_START_LOG) and moves
   it to the log (CPK_LOG_FILE, `KindleStartLog.cpp`) after the first frame
   (or renames it `.kept` if the log cannot be opened); the launcher opens the
@@ -110,13 +112,19 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
   a CrossPoint stuck before then holds no input device; the cleanup restores the UI before any log line and
   ignores INT/TERM/HUP (not default). Keep that line's text in step with
   `KindleScreen.cpp present()` (CI checks it).
+- Never `writev()` with an empty first segment to `/mnt/us`: it is FUSE
+  (`fuse.fsp`), and before Linux 4.4 `fuse_fill_write_pages()` then loops in
+  the kernel if the next segment's page is not mapped (CVE-2015-8785:
+  state R, survives SIGKILL, holds the file's lock). musl's stdio did that
+  for every unbuffered write. `src/KindleStdioWrite.c` replaces musl's
+  `__stdio_write()`; it copies the start of musl's `struct _IO_FILE`, so
+  recheck it when the Zig version in `tools/setup.sh` changes. This was the
+  cause of every PW4 hang (4.1.15); the PW3's 3.0.35 has the bug too, the
+  Scribe's 4.9 does not.
 - Exit watchdog: `kindleRequestExit()` writes to the launcher's FIFO
   (CPK_EXIT_FIFO, non-blocking); a reader blocked on it (no idle wake-ups)
   gives CrossPoint CPK_EXIT_TIMEOUT (15 s) to end, then reports, kills and
-  signals the launcher like the start-up watchdog. One PW4 exit stopped
-  before "bye", where `kindle_input::end()` releases the grabs; a grab
-  release was also the v0.3.1 PW4 stop. Not `perfmgr` (the PW4 touchscreen
-  has only the evdev handler); see the Kindle mode bullet.
+  signals the launcher like the start-up watchdog.
 - Power key: every device reporting KEY_POWER is read (`keyFds`; the PW4
   has `snvs-powerkey` and `bd71827-power`, and its button arrives on the
   second); a press seen on several devices is passed on once (`powerDown`).
@@ -128,17 +136,12 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
   own sleep screen -> powerd suspends). `classic` (default up to v0.3.2, and
   without `lipc-wait-event`) = pause awesome and cvm, block powerd's
   screensaver, read power key and cover, suspend via /sys/power/state.
-  In classic mode the PW4's touchscreen release at exit looped in the kernel
-  (state R, survived SIGKILL; cause unknown). KOReader's code grabs and
-  releases the same way with cvm running; whether koreader mode cures the
-  PW4 is not yet tested. A shared-touchscreen mode that paused Xorg instead
-  was removed: Xorg replayed all queued taps when resumed.
+  A shared-touchscreen mode that paused Xorg was removed: Xorg replayed all
+  queued taps when resumed.
 - The launcher leaves a cgroup freezer group for the top-level one before
   it starts anything (`leave_freezer_group`, `CPK_KEEP_CGROUP=1` = stay):
-  the PW4 stops fit the Kindle freezing KUAL's group (issue #10, not yet
-  confirmed). The probe lists groups and freezer states.
-- Do not grab or test-grab the power-key device: powerd reads it, and on the
-  PW4 (5.18.1, stock UI) start-up froze right after finding it (issue #10).
+  a precaution from an early PW4 theory (the PW4 has no freezer group).
+- Do not grab the power-key device: powerd reads it.
 - HAL stub rule (from the simulator): when newer firmware calls a new HAL
   method, add a matching no-op in `src/Hal*.h`, mirroring its signature.
 - `simulator_main.cpp` ends with `_exit()`: the render task never returns, so

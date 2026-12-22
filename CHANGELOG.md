@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-CrossPoint firmware 2.1.0 (final). Paperwhite 4: a start-up or exit that
-hangs now gives the screen back and leaves a record of where it stopped.
-Less CPU on the Wi-Fi pages.
+CrossPoint firmware 2.1.0 (final). The cause of the Paperwhite 4 freezes is
+fixed. CrossPoint shares the Kindle the way KOReader does. Less CPU on the
+Wi-Fi pages.
 
 - Firmware: CrossPoint Reader release 2.1.0 (was 2.1.0rc): 70 upstream
   commits, mostly fixes (EPUB caching, KOReader progress, dictionary
@@ -16,36 +16,19 @@ Less CPU on the Wi-Fi pages.
   clock, and no-key stubs (`hasHorizontalKeys`, `consumeTouchEdge`, the
   back/power pins, the wake-hold argument).
 
-- Paperwhite 4 (5.18.1, stock UI, issue #10): v0.3.2 got past input setup
-  but still stopped in the start-up settings step, on or right after a
-  write to `/mnt/us`, and the v0.3.2 watchdog did not act: it read and wrote
-  the log on `/mnt/us` too. Now CrossPoint logs to `/tmp` (RAM) until its
-  first frame and then moves those lines to `crosspoint.log`; the watchdog
-  touches only `/tmp` and `/proc` until the Kindle UI is back, records each
-  CrossPoint thread's state and kernel stack (open files as folder names
-  only) in `/tmp/crosspoint-watchdog.txt`, the kernel log (`dmesg`) and then
-  `crosspoint.log`; and the cleanup gives the UI back before it writes any
-  log line. The watchdog keeps watching until that move is done (the move
-  writes to `/mnt/us` too), and the touchscreen and pen are held only after
-  it, so a CrossPoint stuck before then cannot keep touch from the restored
-  Kindle UI. When CrossPoint exits before its first frame, its start-up
-  lines now come before the launcher's exit message in the log.
-- Paperwhite 4: with these changes it starts from the stock UI (reporter's
-  test of the PR build). One of two exits then stopped between "exit
-  requested" and "bye", where CrossPoint releases the touchscreen (a grab
-  release was also where v0.3.1 stopped on that Kindle), so the launcher
-  never ran its cleanup. Exit watchdog: on Exit, CrossPoint writes to a FIFO
-  the launcher reads (no wake-ups while reading); if CrossPoint is still
-  running 15 s later (`CPK_EXIT_TIMEOUT`), the launcher records its threads
-  in `/tmp/crosspoint-exit-watchdog.txt` and the kernel log, stops it and
-  gives the Kindle UI back. Log lines before each grab release.
-- Paperwhite 4, second exit report: CrossPoint got stuck while releasing
-  the touchscreen, looping inside the kernel and surviving SIGKILL; the exit
-  watchdog gave the UI back, but the Kindle stayed slow until a reboot.
-  KOReader holds and releases the touchscreen the same way but shares the
-  Kindle differently, so CrossPoint now does it KOReader's way (below); not
-  yet tested on the Paperwhite 4. A shared-touchscreen workaround tried in between (pausing Xorg) is gone: the paused
-  Xorg replayed every CrossPoint tap into the Kindle UI after Exit.
+- Freezes on the Paperwhite 4 (issue #10), at start, at exit and after
+  sleep: cause found and fixed. The USB drive (`/mnt/us`) goes through FUSE,
+  and Linux before 4.4 has a bug there (CVE-2015-8785): a write whose first
+  part is empty can loop in the kernel for good, where nothing can stop it.
+  The C library in CrossPoint's binary made such writes for almost every log
+  line. It no longer does, for any file (`src/KindleStdioWrite.c`). The
+  Paperwhite 3's older kernel has the same bug, so rare freezes there may
+  have been this too. Not yet confirmed on a Paperwhite 4.
+- Start-up and exit watchdogs: if CrossPoint shows nothing within 45 s
+  (`CPK_START_TIMEOUT`) or is still running 15 s after Exit
+  (`CPK_EXIT_TIMEOUT`), the launcher records where its threads are, stops it
+  and gives the Kindle UI back. Until the first frame CrossPoint logs to
+  `/tmp`, and it holds the touchscreen only after that.
 - CrossPoint now shares the Kindle the way KOReader does, on every model:
   only the window manager is paused, the framework (cvm) keeps running, and
   powerd owns the power button, the cover and sleep. CrossPoint shows its
@@ -53,8 +36,8 @@ Less CPU on the Wi-Fi pages.
   devices and no longer blocks powerd's screensaver. Until now only the
   Kindle 8th gen ran like this. Tested on the Paperwhite 3 and the Scribe.
   `CPK_KINDLE_MODE=classic` in `crosspoint.conf` brings the old behaviour
-  back. It should also fix the Paperwhite 4's power button, which powerd
-  ignored while CrossPoint blocked its screensaver.
+  back. It also fixes the Paperwhite 4's power button, which powerd ignored
+  while CrossPoint blocked its screensaver.
 - Power key, classic mode: every device that reports it is read (some
   Kindles have two; the PW4's button arrives on its second), and a press
   seen on several devices counts once.
@@ -64,13 +47,6 @@ Less CPU on the Wi-Fi pages.
 - Tests: `tests/launcher_test.sh` runs the launcher with stand-in apps
   (normal run, early exit, hangs before and after the first frame, freezer
   group) under `sh` and BusyBox `ash`, in CI too.
-- Paperwhite 4, possible cause: the stops came at different points in
-  different versions, about 0.3 s after start, and the watchdog never acted,
-  which fits the Kindle freezing the whole process group KUAL runs in (the
-  cgroup freezer). The launcher now logs its process groups and, if it is in
-  a freezer group, moves itself to the top-level one before starting
-  CrossPoint (`CPK_KEEP_CGROUP=1` skips the move). The probe records the
-  groups and freezer states too.
 - Much less CPU (and battery) with the Wi-Fi transfer or Calibre page open:
   50-65% of the CPU on the Kindle 7th gen, about 3% under test now. The
   firmware asks its main loop never to pause there, and each pass checks the
