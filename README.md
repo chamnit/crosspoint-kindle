@@ -26,13 +26,13 @@ Kept up to date from test reports.
 
 | Kindle | Status | Notes |
 | --- | --- | --- |
-| Paperwhite 3 (7th gen, 2015) | ✅ Works | Firmware 5.x, KUAL |
-| Scribe (1st gen, 2022) | ✅ Works | Firmware 5.19.4, Library scriptlet. The pen is not used yet |
+| Paperwhite 3 (7th gen, 2015) | ✅ Works | Firmware 5.x, KUAL. Also tested with the KOReader-style mode, the default after v0.3.2 |
+| Scribe (1st gen, 2022) | ✅ Works | Firmware 5.19.4, Library scriptlet. Also tested with the KOReader-style mode, the default after v0.3.2. The pen is not used yet |
 | Kindle (8th gen, 2016) | ✅ Works | Firmware 5.16.2.1.1, KUAL or Library scriptlet. Reading, touch, images, Wi-Fi transfer (`crosspoint.local` too) and the power button with CrossPoint's own sleep screen work. No front light on this model |
 | Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. The light went off while CrossPoint ran; the next version shares the Kindle's light. Sleep, cover and Wi-Fi not yet reported |
 | Kindle (7th gen, 2014) | ✅ Works | Firmware 5.12.2.2, Library scriptlet. Reading, touch, images, power button sleep, Wi-Fi transfer (rename too) and exit work on v0.3.2. No front light (no light controls since v0.3.2) and no cover sensor |
-| Paperwhite 4 (10th gen, 2018) | ⚠️ Mostly works | Firmware 5.18.1, KUAL. Starts from the stock UI with the next version (v0.3.1 and v0.3.2 froze at start); reading, settings and exit work. One of two exits froze before returning to the Kindle UI: the next version gives the UI back after 15 s if that happens |
-| Any other Kindle | ❔ Untested | May work: screen size, touch and paths are detected at startup |
+| Paperwhite 4 (10th gen, 2018) | ⚠️ Being fixed | Firmware 5.18.1, KUAL. v0.3.1 and v0.3.2 froze at start. Test builds since then start and read, but exit could hang and the power button did nothing. The KOReader-style mode, meant to fix both, is not yet tested on this model |
+| Any other Kindle with firmware 5.x | ❔ Untested | Worth a try: screen size, touch and paths are detected at startup, and CrossPoint shares the Kindle the way KOReader does |
 
 Facts per model are in [docs/models.md](docs/models.md).
 
@@ -255,18 +255,18 @@ Remove the `#` to turn one on.
 | `CPK_DEBUG_TOUCH` | off | `1` logs every touch release. |
 | `CPK_SERVER_WAIT_MS` | `50` | Longest pause of the main loop while the Wi-Fi transfer or Calibre page is open; it wakes at once for requests and touches. `0` restores the stock busy loop (much more CPU). |
 | `CPK_KEEP_CGROUP` | `0` | `1` keeps CrossPoint in the Kindle's process group. By default the launcher leaves a freezer group, so the Kindle cannot freeze CrossPoint with it. |
-| `CPK_KINDLE_MODE` | auto | How CrossPoint shares the Kindle. `koreader`: as KOReader does, pause only the window manager and let the Kindle handle the power button, cover and sleep (CrossPoint still shows its own sleep screen). `classic`: pause the Kindle UI more fully and handle the button, cover and sleep in CrossPoint. Automatic: `koreader` on the Paperwhite 4 and Kindles whose power button is not an input device (8th gen), `classic` elsewhere. |
+| `CPK_KINDLE_MODE` | `koreader` | How CrossPoint shares the Kindle. `koreader`: as KOReader does, pause only the window manager and let the Kindle handle the power button, cover and sleep (CrossPoint still shows its own sleep screen). `classic` (the default up to v0.3.2): pause the Kindle UI more fully and handle the button, cover and sleep in CrossPoint. Try it if sleep or waking misbehaves. |
 | `CPK_EXIT_TIMEOUT` | `15` | Seconds to wait for CrossPoint to quit after Exit. If it is still running, the launcher stops it, gives the Kindle UI back and writes where it stopped to `/tmp/crosspoint-exit-watchdog.txt` and the log. `0` waits forever. |
 | `CPK_START_TIMEOUT` | `45` | Seconds to wait for CrossPoint's first screen. If nothing shows by then, the launcher stops it, gives the Kindle UI back and writes where it stopped to `/tmp/crosspoint-watchdog.txt` and the log. `0` waits forever. |
 | `CROSSPOINT_SIM_HTTP_PORT` | `80` | File transfer port (WebSocket uses the next one). |
 
 ## Power and battery
 
-- **Sleep** suspends the Kindle's kernel directly (`mem` to
-  `/sys/power/state`). The Kindle's own power daemon cannot do it while its
-  UI is paused. If the kernel refuses, the sleep screen stays up and the
-  next power press or cover opening wakes it. Power presses are ignored for
-  3 s after a wake, so extra presses don't send it straight back to sleep.
+- **Sleep** is left to the Kindle's own power daemon, as in KOReader: the
+  power button, the cover and the idle timeout work as usual, and
+  CrossPoint shows its own sleep screen. With `CPK_KINDLE_MODE=classic`
+  CrossPoint suspends the Kindle's kernel itself (`mem` to
+  `/sys/power/state`), and ignores power presses for 3 s after a wake.
 - **Wi-Fi** is off while CrossPoint runs (the radio draws power even when
   idle). File Transfer turns it on and leaving File Transfer turns it off.
   On exit, Wi-Fi goes back to how it was.
@@ -302,7 +302,7 @@ Remove the `#` to turn one on.
 
 | Piece | What it does |
 | --- | --- |
-| `kual/crosspoint/` | The KUAL extension. `bin/crosspoint.sh` pauses the Kindle UI (SIGSTOP on `cvm` and `awesome`; only `awesome` on a Kindle with no power key device, stops the status bar, disables pillow, sets `preventScreenSaver`), turns Wi-Fi off, opens ports 80, 81, UDP 8134 (Calibre) and UDP 5353 (mDNS, `crosspoint.local`), runs CrossPoint, gives the Kindle UI back if no first screen shows within 45 s, and undoes everything on exit. `bin/powerlog.sh` is the stock-reader power log. |
+| `kual/crosspoint/` | The KUAL extension. `bin/crosspoint.sh` pauses the Kindle UI (SIGSTOP on `awesome`, stops the status bar, disables pillow; in `classic` mode also SIGSTOP on `cvm` and `preventScreenSaver`), turns Wi-Fi off, opens ports 80, 81, UDP 8134 (Calibre) and UDP 5353 (mDNS, `crosspoint.local`), runs CrossPoint, gives the Kindle UI back if no first screen shows within 45 s, and undoes everything on exit. `bin/powerlog.sh` is the stock-reader power log. |
 | `src/simulator_main.cpp` | Entry point: the simulator's frame loop without SDL. |
 | `src/KindleScreen.*` | Scales the firmware buffer up (bilinear), rotates it onto the portrait panel, finds the changed rectangle, copies it into `/dev/fb0` and refreshes it through FBInk. |
 | `src/KindleGeometry.h` | Zoom: the size of the buffer the firmware draws into. |

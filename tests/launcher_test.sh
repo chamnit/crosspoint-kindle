@@ -29,13 +29,6 @@ echo THAWED >"$WORK/cg/freezer/kual/freezer.state"
 echo "cgroup $WORK/cg/freezer cgroup rw,relatime,freezer 0 0" >"$WORK/cg/mounts"
 printf '3:freezer:/\n' >"$WORK/cg/at-root"
 printf '3:freezer:/kual\n' >"$WORK/cg/in-kual"
-# Input device lists (with a power key device unless named so): the PW4's
-# touchscreen, another one, and a Kindle without a power key device.
-PKEY='I: Bus=0019\nN: Name="powerkey"\nH: Handlers=kbd event0\nB: EV=3\nB: KEY=100000 0 0 0\n\n'
-printf "${PKEY}"'I: Bus=0018\nN: Name="goodix-ts"\nH: Handlers=event2\n\n' >"$WORK/goodix"
-printf "${PKEY}"'I: Bus=0000\nN: Name="pt_mt"\nH: Handlers=event3\n\n' >"$WORK/other-touch"
-printf 'I: Bus=0000\nN: Name="zforce2"\nH: Handlers=event1\nB: KEY=0\n\n' >"$WORK/no-power-key"
-
 # Stand-in apps. "Moving the log" mimics KindleStartLog.cpp.
 app() { printf '#!/bin/sh\n%s\n' "$1" >"$WORK/ext/bin/crosspoint"; chmod +x "$WORK/ext/bin/crosspoint"; }
 MOVE='cat "$CPK_START_LOG" >>"$CPK_LOG_FILE"; rm -f "$CPK_START_LOG"; exec >>"$CPK_LOG_FILE" 2>&1'
@@ -48,7 +41,6 @@ run() {  # run <shell> <cgroup file> [env...]
     : >"$WORK/cg/freezer/cgroup.procs"
     (cd "$WORK" && env PATH="$WORK/stub:$PATH" CPK_DATA_DIR="$WORK/data" \
         CPK_TEST_CGROUP_SELF="$WORK/cg/$cg" CPK_TEST_MOUNTS="$WORK/cg/mounts" \
-        CPK_TEST_INPUT_DEVICES="$WORK/other-touch" \
         CPK_START_TIMEOUT=3 CPK_EXIT_TIMEOUT=3 "$@" $sh_cmd ext/bin/crosspoint.sh --foreground >/dev/null 2>&1)
     LOGF="$WORK/data/crosspoint.log"
 }
@@ -113,21 +105,22 @@ for shell in $SHELLS; do
     check "exit hang: CrossPoint stopped" stopped
     check "exit hang: cleanup finished" has "== done"
 
-    # Kindle mode: koreader on the PW4 (goodix-ts) and where no device has
-    # the power key; classic elsewhere; crosspoint.conf overrides.
+    # Kindle mode: koreader by default, classic without lipc-wait-event (it
+    # needs powerd's events); crosspoint.conf overrides.
     app "echo '[kindle] first frame shown' >&2; $MOVE; echo \"powerd sleep: \${CPK_POWERD_SLEEP:-unset}\" >&2"
     run "$shell" at-root
-    check "mode: classic by default" has "mode: classic (default)"
-    check "mode: classic keeps CrossPoint's own power key" has "powerd sleep: unset"
-    run "$shell" at-root CPK_TEST_INPUT_DEVICES="$WORK/goodix"
-    check "mode: koreader on goodix-ts (PW4)" has "mode: koreader (Paperwhite 4"
-    check "mode: koreader leaves sleep to powerd" has "powerd sleep: 1"
-    run "$shell" at-root CPK_TEST_INPUT_DEVICES="$WORK/no-power-key"
-    check "mode: koreader without a power key device" has "mode: koreader (no power key device)"
+    check "mode: classic without lipc-wait-event" has "mode: classic (no lipc-wait-event)"
+    check "mode: classic keeps sleep in CrossPoint" has "powerd sleep: unset"
     run "$shell" at-root CPK_KINDLE_MODE=koreader
-    check "mode: koreader when set in crosspoint.conf" has "mode: koreader (set in crosspoint.conf)"
-    run "$shell" at-root CPK_TEST_INPUT_DEVICES="$WORK/goodix" CPK_KINDLE_MODE=classic
-    check "mode: classic when set, even on goodix-ts" has "mode: classic (set in crosspoint.conf)"
+    check "mode: koreader when set" has "mode: koreader (set in crosspoint.conf)"
+    printf '#!/bin/sh\nsleep 1\nexit 1\n' >"$WORK/stub/lipc-wait-event"
+    chmod +x "$WORK/stub/lipc-wait-event"
+    run "$shell" at-root
+    check "mode: koreader by default" has "mode: koreader (default)"
+    check "mode: koreader leaves sleep to powerd" has "powerd sleep: 1"
+    run "$shell" at-root CPK_KINDLE_MODE=classic
+    check "mode: classic when set" has "mode: classic (set in crosspoint.conf)"
+    rm -f "$WORK/stub/lipc-wait-event"
 
     app "echo '[kindle] first frame shown' >&2; $MOVE"
     run "$shell" in-kual

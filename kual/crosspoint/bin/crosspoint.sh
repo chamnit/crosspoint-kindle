@@ -191,49 +191,24 @@ if [ -f /etc/upstart/statusbar.conf ] && stop statusbar >/dev/null 2>&1; then
     echo "stopped statusbar job"
 fi
 sleep 1
-# Does any input device report KEY_POWER (116)? Read from the "B: KEY="
-# bitmaps in /proc/bus/input/devices: hex words, the rightmost holding keys
-# 0 and up. Checked as both 32-bit (word 3, bit 20) and 64-bit (word 1,
-# bit 52) words, so a misread never takes the pause away from a model with
-# a power key (PW3, Scribe).
-INPUT_DEVICES="${CPK_TEST_INPUT_DEVICES:-/proc/bus/input/devices}"
-has_power_key() {
-    awk '
-        function bit(w, n,   d) {   # bit n of hex word w
-            while (length(w) < 16) w = "0" w
-            d = index("0123456789abcdef", tolower(substr(w, 16 - int(n / 4), 1))) - 1
-            if (d < 0) return 0
-            return int(d / (2 ^ (n % 4))) % 2
-        }
-        /^B: KEY=/ {
-            n = split(substr($0, 8), w, " ")
-            if (n >= 4 && bit(w[n - 3], 20)) found = 1
-            if (n >= 2 && length(w[n - 1]) > 8 && bit(w[n - 1], 52)) found = 1
-        }
-        END { exit found ? 0 : 1 }
-    ' "$INPUT_DEVICES" 2>/dev/null
-}
 # How CrossPoint shares the Kindle (CPK_KINDLE_MODE in crosspoint.conf):
-#  koreader  As KOReader runs on 5.x Kindles: pause only the window manager,
-#            leave the framework (cvm) running, let powerd own the power
-#            button, the cover and sleep (CrossPoint shows its own sleep
-#            screen on powerd's goingToScreenSaver and never opens the power
-#            key devices), no preventScreenSaver.
-#  classic   Pause the window manager and cvm, block powerd's screensaver,
-#            read the power key and the cover, and suspend the Kindle itself.
-# Unset: koreader where no input device has the power key (Kindle 8th gen:
-# its button reaches powerd only through cvm) and on the Paperwhite 4
-# ("goodix-ts" touchscreen; issue #10: the classic mode hung there, while
-# KOReader, which runs this way, works); classic elsewhere for now.
+#  koreader  The default, as KOReader runs on 5.x Kindles: pause only the
+#            window manager, leave the framework (cvm) running, let powerd
+#            own the power button, the cover and sleep (CrossPoint shows its
+#            own sleep screen on powerd's goingToScreenSaver and never opens
+#            the power key devices), no preventScreenSaver.
+#  classic   The default up to v0.3.2: pause the window manager and cvm,
+#            block powerd's screensaver, read the power key and the cover,
+#            and suspend the Kindle itself.
+# koreader depends on powerd's events, so without lipc-wait-event the
+# default is classic.
 case "${CPK_KINDLE_MODE:-}" in
     koreader|classic) KINDLE_MODE="$CPK_KINDLE_MODE"; MODE_WHY="set in crosspoint.conf" ;;
     *)
-        if [ -r "$INPUT_DEVICES" ] && ! has_power_key; then
-            KINDLE_MODE=koreader; MODE_WHY="no power key device"
-        elif grep -q '^N: Name="goodix-ts"' "$INPUT_DEVICES" 2>/dev/null; then
-            KINDLE_MODE=koreader; MODE_WHY="Paperwhite 4 (goodix-ts touchscreen)"
+        if command -v lipc-wait-event >/dev/null 2>&1; then
+            KINDLE_MODE=koreader; MODE_WHY="default"
         else
-            KINDLE_MODE=classic; MODE_WHY="default"
+            KINDLE_MODE=classic; MODE_WHY="no lipc-wait-event"
         fi
         ;;
 esac

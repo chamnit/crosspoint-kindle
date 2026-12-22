@@ -41,20 +41,20 @@ Less CPU on the Wi-Fi pages.
   gives the Kindle UI back. Log lines before each grab release.
 - Paperwhite 4, second exit report: CrossPoint got stuck while releasing
   the touchscreen, looping inside the kernel and surviving SIGKILL; the exit
-  watchdog gave the UI back, but the Kindle stayed slow until a reboot. On
-  the same Kindle KOReader holds and releases the touchscreen the same way
-  and works, so the PW4 now runs the way KOReader does (below). A shared-
-  touchscreen workaround tried in between (pausing Xorg) is gone: the paused
+  watchdog gave the UI back, but the Kindle stayed slow until a reboot.
+  KOReader holds and releases the touchscreen the same way but shares the
+  Kindle differently, so CrossPoint now does it KOReader's way (below); not
+  yet tested on the Paperwhite 4. A shared-touchscreen workaround tried in between (pausing Xorg) is gone: the paused
   Xorg replayed every CrossPoint tap into the Kindle UI after Exit.
-- New `CPK_KINDLE_MODE`. `koreader`, as KOReader runs on 5.x Kindles: only
-  the window manager is paused, the framework (cvm) keeps running, powerd
-  owns the power button, the cover and sleep (CrossPoint shows its own
-  sleep screen on powerd's screensaver event and never opens the power-key
-  devices), and powerd's screensaver is not blocked. `classic`: the
-  behaviour so far. Automatic: `koreader` on the Paperwhite 4 (`goodix-ts`
-  touchscreen) and on Kindles without a power-key input device (8th gen, as
-  since v0.3.2), `classic` elsewhere. This also fixes the PW4's power
-  button, which powerd ignored while CrossPoint blocked its screensaver.
+- CrossPoint now shares the Kindle the way KOReader does, on every model:
+  only the window manager is paused, the framework (cvm) keeps running, and
+  powerd owns the power button, the cover and sleep. CrossPoint shows its
+  own sleep screen on powerd's screensaver event, never opens the power-key
+  devices and no longer blocks powerd's screensaver. Until now only the
+  Kindle 8th gen ran like this. Tested on the Paperwhite 3 and the Scribe.
+  `CPK_KINDLE_MODE=classic` in `crosspoint.conf` brings the old behaviour
+  back. It should also fix the Paperwhite 4's power button, which powerd
+  ignored while CrossPoint blocked its screensaver.
 - Power key, classic mode: every device that reports it is read (some
   Kindles have two; the PW4's button arrives on its second), and a press
   seen on several devices counts once.

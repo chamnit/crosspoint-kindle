@@ -243,11 +243,13 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   we do; follows powerd's goingToScreenSaver / outOfScreenSaver /
   readyToSuspend / wakeupFromSuspend events (lipc-wait-event) and asks for
   sleep with powerd's `powerButton` property.
-- So the PW4 now runs in `CPK_KINDLE_MODE=koreader` (automatic): our
-  remaining differences from KOReader (cvm paused, power key read,
-  screensaver blocked) are gone there. The Xorg-pause mode and its queue
-  flush were removed.
-
+- `CPK_KINDLE_MODE=koreader` does the same; it removes our remaining
+  differences from KOReader (cvm paused, power key read, screensaver
+  blocked). This is from reading KOReader's code. Nobody here has seen
+  KOReader run on a PW4 with 5.18.1, and the mode is not yet tested there.
+- Owner's test on the Paperwhite 3 and the Scribe (build `73e2a09`, mode set
+  in `crosspoint.conf`): both work fine. It is now the default on every
+  model; `classic` stays as a setting.
 
 ## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
 

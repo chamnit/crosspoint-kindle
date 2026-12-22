@@ -120,18 +120,19 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
 - Power key: every device reporting KEY_POWER is read (`keyFds`; the PW4
   has `snvs-powerkey` and `bd71827-power`, and its button arrives on the
   second); a press seen on several devices is passed on once (`powerDown`).
-- Kindle mode (`CPK_KINDLE_MODE`, launcher): `koreader` = as KOReader on
-  5.x: pause only awesome (`CPK_PAUSE_KINDLE_UI=wm`), cvm keeps running, no
+- Kindle mode (`CPK_KINDLE_MODE`, launcher): `koreader` (default on every
+  model; tested on the PW3 and Scribe) = as KOReader on 5.x: pause only
+  awesome (`CPK_PAUSE_KINDLE_UI=wm`), cvm keeps running, no
   preventScreenSaver, `CPK_POWERD_SLEEP=1` so `kindle_input::begin()` opens
-  no power-key device and `powerdOwnsSleep()` is true (the 8th-gen path:
-  goingToScreenSaver -> own sleep screen -> powerd suspends). `classic` =
-  pause awesome and cvm, block powerd's screensaver, read power key and
-  cover, suspend via /sys/power/state. Auto: koreader on `goodix-ts` (PW4)
-  and without a KEY_POWER device; classic elsewhere. KOReader grabs and
-  releases the touchscreen like us and works on the PW4, so its hang there
-  (touchscreen release looping in the kernel: state R, survived SIGKILL)
-  points at what only classic does. A shared-touchscreen mode that paused
-  Xorg instead was removed: Xorg replayed all queued taps when resumed.
+  no power-key device and `powerdOwnsSleep()` is true (goingToScreenSaver ->
+  own sleep screen -> powerd suspends). `classic` (default up to v0.3.2, and
+  without `lipc-wait-event`) = pause awesome and cvm, block powerd's
+  screensaver, read power key and cover, suspend via /sys/power/state.
+  In classic mode the PW4's touchscreen release at exit looped in the kernel
+  (state R, survived SIGKILL; cause unknown). KOReader's code grabs and
+  releases the same way with cvm running; whether koreader mode cures the
+  PW4 is not yet tested. A shared-touchscreen mode that paused Xorg instead
+  was removed: Xorg replayed all queued taps when resumed.
 - The launcher leaves a cgroup freezer group for the top-level one before
   it starts anything (`leave_freezer_group`, `CPK_KEEP_CGROUP=1` = stay):
   the PW4 stops fit the Kindle freezing KUAL's group (issue #10, not yet
@@ -163,8 +164,8 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
 
 ## Sleep, power, Wi-Fi
 
-- No power button device (Kindle 8th gen), or `CPK_KINDLE_MODE=koreader`
-  (automatic on the PW4): powerd owns all sleep
+- `CPK_KINDLE_MODE=koreader` (the default), or no power button device
+  (Kindle 8th gen): powerd owns all sleep
   (`powerdOwnsSleep()` in HalGPIO.cpp). CrossPoint sets preventScreenSaver
   back to 0, leaves the cover to powerd (no hall polling), sends its own
   sleep requests to powerd (`powerButton 1`, then waits for the screensaver
@@ -175,9 +176,9 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
   ours by command line) logs `[powerd]` events and sends SIGUSR2 on
   goingToScreenSaver and SIGUSR1 (screensaver gone, redraw) on
   outOfScreenSaver (one `lipc-wait-event` per event: piped, `-m` buffered
-  its output). There the button reaches powerd only through cvm, so the
-  launcher pauses only awesome (`CPK_PAUSE_KINDLE_UI=wm`, chosen when no
-  input device has KEY_POWER; `0` = pause nothing). goingToScreenSaver is
+  its output). On the 8th gen the button reaches powerd only through cvm,
+  one more reason to pause only awesome (`CPK_PAUSE_KINDLE_UI=wm`; `0` =
+  pause nothing). goingToScreenSaver is
   turned into a power press (`pollKindleScreensaver`), so CrossPoint's own
   sleep screen shows; `powerdSleepUntilWake` then does not press powerd's
   button again. `redrawLast()` repaints only if the framebuffer no longer
@@ -186,7 +187,7 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
   watcher's per-event listener has gaps) is caught by
   `screensaverFlagStale()`: after 3 s with the flag up it asks powerd's
   `state` every second and clears the flag when powerd is active.
-- Sleep/wake (`kindleSleepUntilWake` in HalGPIO.cpp): powerd stays Active
+- Classic mode sleep/wake (`kindleSleepUntilWake` in HalGPIO.cpp): powerd stays Active
   while cvm is paused, so CrossPoint writes "mem" to /sys/power/state itself;
   soft sleep if refused. Queued power events are dropped before sleeping;
   power presses are ignored for 3 s after the wake restart (CPK_JUST_WOKE).
