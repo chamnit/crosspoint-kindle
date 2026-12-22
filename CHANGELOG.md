@@ -1,60 +1,41 @@
 # Changelog
 
-## Unreleased
+## v0.3.3 (2026-12-22)
 
-CrossPoint firmware 2.1.0 (final). The cause of the Paperwhite 4 freezes is
-fixed. CrossPoint shares the Kindle the way KOReader does. Less CPU on the
-Wi-Fi pages.
-
-- Firmware: CrossPoint Reader release 2.1.0 (was 2.1.0rc): 70 upstream
-  commits, mostly fixes (EPUB caching, KOReader progress, dictionary
-  lookups, glyph anti-aliasing, punctuation wrapping, up to four queued page
-  turns, a Go to % keypad, OPDS download names). Port changes for its new
-  HAL calls: `displayWindow` takes the 2.1.0 arguments (still a fast
-  refresh), `imageGrayLevels` reports the grays this port draws (0, 96, 200,
-  255) so images are dithered to them, `HalClock::utcNow` reads the system
-  clock, and no-key stubs (`hasHorizontalKeys`, `consumeTouchEdge`, the
-  back/power pins, the wake-hold argument).
+Fixes the freezes on the Paperwhite 4, shares the Kindle the way KOReader
+does, and moves to CrossPoint 2.1.0 (final).
 
 - Freezes on the Paperwhite 4 (issue #10), at start, at exit and after
   sleep: cause found and fixed. The USB drive (`/mnt/us`) goes through FUSE,
   and Linux before 4.4 has a bug there (CVE-2015-8785): a write whose first
   part is empty can loop in the kernel for good, where nothing can stop it.
-  The C library in CrossPoint's binary made such writes for almost every log
-  line. It no longer does, for any file (`src/KindleStdioWrite.c`). The
-  Paperwhite 3's older kernel has the same bug, so rare freezes there may
-  have been this too. Not yet confirmed on a Paperwhite 4.
-- Start-up and exit watchdogs: if CrossPoint shows nothing within 45 s
-  (`CPK_START_TIMEOUT`) or is still running 15 s after Exit
-  (`CPK_EXIT_TIMEOUT`), the launcher records where its threads are, stops it
-  and gives the Kindle UI back. Until the first frame CrossPoint logs to
-  `/tmp`, and it holds the touchscreen only after that.
+  CrossPoint's C library made such writes for almost every log line. It no
+  longer does, for any file. The Paperwhite 3's older kernel has the same
+  bug, so rare freezes there may have been this too. Not yet confirmed on a
+  Paperwhite 4: reports are welcome.
 - CrossPoint now shares the Kindle the way KOReader does, on every model:
-  only the window manager is paused, the framework (cvm) keeps running, and
-  powerd owns the power button, the cover and sleep. CrossPoint shows its
-  own sleep screen on powerd's screensaver event, never opens the power-key
-  devices and no longer blocks powerd's screensaver. Until now only the
-  Kindle 8th gen ran like this. Tested on the Paperwhite 3 and the Scribe.
-  `CPK_KINDLE_MODE=classic` in `crosspoint.conf` brings the old behaviour
-  back. It also fixes the Paperwhite 4's power button, which powerd ignored
-  while CrossPoint blocked its screensaver.
-- Power key, classic mode: every device that reports it is read (some
-  Kindles have two; the PW4's button arrives on its second), and a press
-  seen on several devices counts once.
-- Home: the left 10% of the screen is no longer Back there. Home's rows
-  start in that strip, so a tap on Library near its icon was read as Back,
-  which on Home opens the current book.
-- Tests: `tests/launcher_test.sh` runs the launcher with stand-in apps
-  (normal run, early exit, hangs before and after the first frame, freezer
-  group) under `sh` and BusyBox `ash`, in CI too.
-- Much less CPU (and battery) with the Wi-Fi transfer or Calibre page open:
-  50-65% of the CPU on the Kindle 7th gen, about 3% under test now. The
-  firmware asks its main loop never to pause there, and each pass checks the
-  web server hundreds of times; on the Kindle the server already reads the
-  network on its own threads. The main loop now sleeps until those threads
-  queue a request or WebSocket message, a touch arrives, or 50 ms pass
-  (`CPK_SERVER_WAIT_MS`, `0` = the old behaviour). Page loads, uploads and
-  Calibre discovery are as fast as before.
+  the Kindle itself handles the power button, the cover and sleep, and
+  CrossPoint shows its own sleep screen. Until now only the Kindle 8th gen
+  ran like this. Tested on the Paperwhite 3 and the Scribe; it also makes
+  the Paperwhite 4's power button work. If sleep or waking misbehaves,
+  `CPK_KINDLE_MODE=classic` in `crosspoint.conf` brings the old way back.
+- If CrossPoint ever hangs at start (45 s) or at exit (15 s), the launcher
+  stops it, gives the Kindle UI back and records where it was stuck
+  (`CPK_START_TIMEOUT`, `CPK_EXIT_TIMEOUT`).
+- CrossPoint Reader release 2.1.0 (was 2.1.0rc): 70 upstream commits, mostly
+  fixes: EPUB caching, KOReader progress, dictionary lookups, smoother
+  scaled text, punctuation wrapping, up to four queued page turns, a Go to %
+  keypad, images dithered to the grays the panel shows.
+- Much less CPU, and so battery, with the Wi-Fi transfer or Calibre page
+  open: about 3% under test, where a Kindle 7th gen used 50-65%. Page loads,
+  uploads and Calibre discovery are as fast as before
+  (`CPK_SERVER_WAIT_MS`).
+- Home: a tap at the left edge no longer counts as Back there, so tapping
+  Library near its icon opens the Library, not the current book.
+- Classic mode reads every power-key device (some Kindles have two).
+- For developers: CI now also tests the launcher (`tests/launcher_test.sh`)
+  and the file writes (`tests/kindle_stdio_test.c`); the probe lists process
+  groups.
 
 ## v0.3.2 (2026-12-16)
 
