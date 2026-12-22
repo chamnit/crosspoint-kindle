@@ -58,6 +58,25 @@ jobs:
           g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o kpt && ./kpt
           g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o kmt && ./kmt
 
+      - name: File write test (no empty writev segments, CVE-2015-8785)
+        # Built with the Kindle toolchain: it replaces a function in musl.
+        run: |
+          "$WORK/kindle-tc/kindle-cc" -O2 -static -Dwritev=checked_writev \
+            tests/kindle_stdio_test.c src/KindleStdioWrite.c -o kst
+          qemu-arm ./kst kst.txt
+          # And the app itself must use it (plain write() for log lines).
+          mkdir -p strace/fb strace/sd
+          CPK_FAKE_FB=strace/fb CROSSPOINT_SIM_SD=strace/sd timeout 10 \
+            qemu-arm -strace build/crosspoint > /dev/null 2> strace/log || true
+          grep -q ' write(2,' strace/log
+
+      - name: Launcher tests (sh and busybox ash, as on the Kindle)
+        # Stand-in apps and stubbed Kindle commands: normal run, early exit,
+        # hangs before and after the first frame (watchdog), freezer group.
+        run: |
+          sudo apt-get install -y busybox >/dev/null
+          tests/launcher_test.sh
+
       - name: Start-up tests under qemu (PW3, PW2 and Scribe screens)
         # Start the app with a fake screen and storage for each supported
         # panel size. It must still be running after 20 s (startup failures

@@ -73,7 +73,9 @@ public:
   void displayBufferAsync(RefreshMode mode = RefreshMode::FAST_REFRESH);
   void waitRefreshComplete();
   bool supportsAsyncRefresh() const;
-  void displayWindow(int x, int y, int w, int h);
+  // Firmware 2.1.0 signature. Kindle: a fast refresh; KindleScreen refreshes
+  // only the changed rectangle anyway.
+  void displayWindow(uint16_t x, uint16_t y, uint16_t w, uint16_t h, bool turnOffScreen);
   void refreshDisplay(RefreshMode mode = RefreshMode::FAST_REFRESH,
                       bool turnOffScreen = false);
   void setBusyWaitSliceHook(bool (*)(int8_t, uint8_t)) {}
@@ -88,6 +90,12 @@ public:
 
   // Power management
   void deepSleep();
+  // Firmware 2.1.0: how light the four image gray levels look on the panel
+  // (black, dark, light, white), for dithering. Kindle: the levels
+  // HalDisplay.cpp draws (kGrayBlack..kGrayWhite).
+  void imageGrayLevels(uint8_t levels[4]) const;
+  // Firmware 2.1.0 (EEGO A4 VCOM). No-op here.
+  void refreshVcom() {}
 
   // Access to frame buffer
   uint8_t *getFrameBuffer() const;

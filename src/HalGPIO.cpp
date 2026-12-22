@@ -20,6 +20,7 @@
 #include "KindlePowerLog.h"
 #include "KindleScreen.h"
 #include "KindleSdlCompat.h"
+#include "KindleWake.h"
 
 #include <algorithm>
 #include <atomic>
@@ -35,6 +36,7 @@
 #include <ctime>
 
 #include <glob.h>
+#include <fcntl.h>
 #include <unistd.h>
 
 #include "HalDisplay.h"
@@ -51,6 +53,7 @@ void scheduleSimulatorScreenshot(const std::string &path);
 
 void kindleTouchUp(float nx, float ny);  // below; shared by real and scripted taps
 static bool readerActive = false;    // see kindleSetActivity()
+static bool homeActive = false;      // see kindleSetActivity()
 static bool keyboardActive = false;
 
 // Desktop simulator keyboard mapping (kept from the simulator; the Kindle
@@ -719,6 +722,7 @@ static void panelToLogical(float u, float v, float &logicalNx,
 void kindleSetActivity(const char *name, bool reader) {
   readerActive = reader;
   keyboardActive = name && std::strstr(name, "Keyboard") != nullptr;
+  homeActive = name && std::strcmp(name, "Home") == 0;
 }
 
 // Menus: a tap in the left 10% (below the top strip) is Back. Press now,
@@ -733,8 +737,10 @@ static void pollKindleScreensaver();
 static unsigned long backPressedFrame = 0;
 static bool backPending = false;
 
+// Not on Home: its menu rows start inside the strip, and Back there opens the
+// current book (PW4 report: "press Library, but it goes to the first book").
 static bool isBackStripTap(float logicalNx, float logicalNy) {
-  return !readerActive && !keyboardActive && logicalNx < kBackStripFrac &&
+  return !readerActive && !keyboardActive && !homeActive && logicalNx < kBackStripFrac &&
          logicalNy >= kTopStripFrac && !touchState.movedBeyondTapSlop &&
          !touchState.suppressed;
 }
@@ -764,6 +770,16 @@ void kindleTouchUp(float nx, float ny) {
 // Called by the patched Home menu's "Exit CrossPoint" entry.
 void kindleRequestExit() {
   std::fprintf(stderr, "[kindle] exit requested from the menu\n");
+  // Kindle: wake the launcher's exit watchdog (a FIFO it reads; issue #10:
+  // one PW4 exit stopped before "bye"). Non-blocking: no reader, no wait.
+  if (const char *fifo = std::getenv("CPK_EXIT_FIFO"); fifo && *fifo) {
+    const int f = open(fifo, O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+    if (f >= 0) {
+      ssize_t ignored = write(f, "exit\n", 5);
+      (void)ignored;
+      close(f);
+    }
+  }
   quitRequested.store(true);
 }
 
@@ -782,6 +798,8 @@ static bool powerReleasePending = false;
 // sleeps the Kindle itself (kindleSleepUntilWake).
 std::atomic<bool> kindleScreensaverUp{false};  // set/cleared by SIGUSR2/SIGUSR1
 std::atomic<unsigned> kindleScreensaverRaised{0};  // SIGUSR2 count
+// Also the KOReader-style mode (launcher CPK_KINDLE_MODE=koreader): there
+// CrossPoint does not open the power key devices, so this is true as well.
 static bool powerdOwnsSleep() {
   return !kindle_input::hasPowerKey() && !std::getenv("CPK_FAKE_FB");
 }
@@ -948,6 +966,27 @@ void kindleIdleWait() {
     return;
   }
   kindle_input::waitForInput(waitMs);
+}
+
+// Kindle: the main loop's "no delay" branch (skipLoopDelay). While a web
+// server runs, wait for its threads to queue work, for input, or for
+// CPK_SERVER_WAIT_MS (50) instead of spinning; see KindleWake.h. Other
+// activities that skip the delay (book layout in the background, downloads)
+// keep the stock yield(). Returns at once while input is in flight.
+void kindleServerWait() {
+  static const int waitMs = [] {
+    const char *v = std::getenv("CPK_SERVER_WAIT_MS");
+    const int ms = v && *v ? std::atoi(v) : 50;
+    return ms < 0 ? 0 : ms;
+  }();
+  const bool busy = gpio.rawInputActive() || powerReleasePending || coverPressPending ||
+                    backPending;
+  if (waitMs == 0 || busy || !kindle_wake::serverRunning()) {
+    yield();
+    return;
+  }
+  kindle_input::waitForInputOr(kindle_wake::fd(), waitMs);
+  kindle_wake::drain();
 }
 
 void kindleRadioOffForRestart() { kindle_net::setRadio(false); }
@@ -1616,6 +1655,6 @@ void HalGPIO::startDeepSleep() {
   SimulatorLifecycle::rebootAsPowerWake();
 }
 
-bool HalGPIO::verifyPowerButtonWakeup() { return true; }
+bool HalGPIO::verifyPowerButtonWakeup(unsigned long) { return true; }
 
 HalGPIO gpio;

@@ -55,9 +55,42 @@ fi
 
 mkdir -p "$DATA_DIR"
 [ -f "$LOG" ] && mv -f "$LOG" "$LOG.old"
-exec >"$LOG" 2>&1
+# Append mode: CrossPoint appends to the same file through its own descriptor
+# once its start-up log moves here (KindleStartLog.cpp).
+exec >>"$LOG" 2>&1
 echo "== CrossPoint for Kindle, $(date)"
 cat /proc/version 2>/dev/null
+
+# Process groups (issue #10). On the Paperwhite 4 (5.18.1, stock UI) the
+# launcher, CrossPoint and the start-up watchdog all stopped at once, at
+# different points in different versions, about 0.3 s after start; that
+# fits the Kindle freezing the process group KUAL runs in (the cgroup
+# freezer) more than a stuck driver. Log the groups, and leave a freezer
+# group for the top-level one before starting anything, so the Kindle cannot
+# freeze CrossPoint with it. Children inherit the group. CPK_KEEP_CGROUP=1
+# skips the move. Paths are overridable for tests.
+CG_SELF="${CPK_TEST_CGROUP_SELF:-/proc/self/cgroup}"
+CG_MOUNTS="${CPK_TEST_MOUNTS:-/proc/mounts}"
+leave_freezer_group() {
+    [ -r "$CG_SELF" ] || return 0
+    echo "process groups: $(tr '\n' ' ' <"$CG_SELF")"
+    mine="$(awk -F: '$2 ~ /(^|,)freezer(,|$)/ {print $3; exit}' "$CG_SELF")"
+    { [ -n "$mine" ] && [ "$mine" != "/" ]; } || return 0
+    root="$(awk '$3 == "cgroup" && $4 ~ /(^|,)freezer(,|$)/ {print $2; exit}' "$CG_MOUNTS")"
+    if [ -z "$root" ]; then
+        echo "in freezer group $mine; its mount point was not found"
+        return 0
+    fi
+    echo "in freezer group $mine (state: $(cat "$root$mine/freezer.state" 2>/dev/null))"
+    if [ "$CPK_KEEP_CGROUP" = "1" ]; then
+        echo "staying there (CPK_KEEP_CGROUP=1)"
+    elif echo "$$" >"$root/cgroup.procs" 2>/dev/null || echo "$$" >"$root/tasks" 2>/dev/null; then
+        echo "moved to the top-level freezer group"
+    else
+        echo "could not leave the freezer group"
+    fi
+}
+leave_freezer_group
 
 if [ ! -x "$BIN" ]; then
     chmod +x "$BIN" 2>/dev/null
@@ -92,6 +125,18 @@ WATCH_PID=""
 # "lipc-wait-event -m com.lab126.powerd *" (seen on the Scribe).
 POWERD_EVENTS="goingToScreenSaver,outOfScreenSaver,exitingScreenSaver,readyToSuspend,suspending,resuming,wakeupFromSuspend"
 
+# Start-up lines CrossPoint never moved to $LOG (it exited or hung before
+# its first frame, or could not open $LOG). Appended once, then removed.
+append_start_log() {
+    for f in "$START_LOG" "$START_LOG.kept"; do
+        if [ -n "$f" ] && [ -s "$f" ]; then
+            echo "-- start-up log (from $f):"
+            cat "$f"
+        fi
+        [ -n "$f" ] && rm -f "$f"
+    done
+}
+
 cleanup() {
     # Ignore further signals, do not restore their default: the start-up
     # watchdog stops CrossPoint and then signals this script, and that signal
@@ -99,7 +144,10 @@ cleanup() {
     # Kindle UI paused.
     trap '' INT TERM HUP
     trap - EXIT
-    echo "== cleanup"
+    # Give the Kindle UI back first and write to the log (on /mnt/us) only
+    # afterwards: if writes to /mnt/us hang (issue #10, Paperwhite 4), a log
+    # line here would keep the Kindle UI paused.
+    [ -n "${EXITWD_PID:-}" ] && kill "$EXITWD_PID" 2>/dev/null
     if [ -n "$WATCH_PID" ]; then
         kill "$WATCH_PID" 2>/dev/null
         pkill -f "lipc-wait-event com.lab126.powerd $POWERD_EVENTS" 2>/dev/null
@@ -113,7 +161,6 @@ cleanup() {
     lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
     if [ -n "$CPK_WIFI_WAS_TURNED_OFF" ] && [ -n "$OLD_WIFI" ]; then
         lipc-set-prop com.lab126.cmd wirelessEnable "$OLD_WIFI" 2>/dev/null
-        echo "Wi-Fi radio restored ($OLD_WIFI)"
     fi
     # The light is shared: the Kindle keeps the level CrossPoint left.
     [ -n "$STATUSBAR_STOPPED" ] && start statusbar >/dev/null 2>&1
@@ -123,6 +170,13 @@ cleanup() {
     # Make the Kindle UI repaint the whole screen over our last frame.
     sleep 1
     lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home 2>/dev/null
+    echo "== cleanup"
+    [ -n "$CPK_WIFI_WAS_TURNED_OFF" ] && [ -n "$OLD_WIFI" ] && echo "Wi-Fi radio restored ($OLD_WIFI)"
+    # Start-up lines CrossPoint never moved to this log (no first frame).
+    append_start_log
+    [ -s "$WATCHDOG_REPORT" ] && cat "$WATCHDOG_REPORT"
+    [ -n "${EXIT_REPORT:-}" ] && [ -s "$EXIT_REPORT" ] && cat "$EXIT_REPORT"
+    [ -n "${EXIT_FIFO:-}" ] && rm -f "$EXIT_FIFO"
     echo "== done"
 }
 trap cleanup EXIT
@@ -137,34 +191,31 @@ if [ -f /etc/upstart/statusbar.conf ] && stop statusbar >/dev/null 2>&1; then
     echo "stopped statusbar job"
 fi
 sleep 1
-# Does any input device report KEY_POWER (116)? Read from the "B: KEY="
-# bitmaps in /proc/bus/input/devices: hex words, the rightmost holding keys
-# 0 and up. Checked as both 32-bit (word 3, bit 20) and 64-bit (word 1,
-# bit 52) words, so a misread never takes the pause away from a model with
-# a power key (PW3, Scribe).
-has_power_key() {
-    awk '
-        function bit(w, n,   d) {   # bit n of hex word w
-            while (length(w) < 16) w = "0" w
-            d = index("0123456789abcdef", tolower(substr(w, 16 - int(n / 4), 1))) - 1
-            if (d < 0) return 0
-            return int(d / (2 ^ (n % 4))) % 2
-        }
-        /^B: KEY=/ {
-            n = split(substr($0, 8), w, " ")
-            if (n >= 4 && bit(w[n - 3], 20)) found = 1
-            if (n >= 2 && length(w[n - 1]) > 8 && bit(w[n - 1], 52)) found = 1
-        }
-        END { exit found ? 0 : 1 }
-    ' /proc/bus/input/devices 2>/dev/null
-}
-# Kindle 8th gen: no input device has the power key, and its presses reach
-# powerd only through the framework. Leave cvm running there, so the button
-# and the cover work (CrossPoint then shows its own sleep screen).
-if [ -z "$CPK_PAUSE_KINDLE_UI" ] && [ -n "$CVM_PID" ] && [ -r /proc/bus/input/devices ] &&
-   ! has_power_key; then
-    CPK_PAUSE_KINDLE_UI=wm
-    echo "no power key device: framework left running for powerd"
+# How CrossPoint shares the Kindle (CPK_KINDLE_MODE in crosspoint.conf):
+#  koreader  The default, as KOReader runs on 5.x Kindles: pause only the
+#            window manager, leave the framework (cvm) running, let powerd
+#            own the power button, the cover and sleep (CrossPoint shows its
+#            own sleep screen on powerd's goingToScreenSaver and never opens
+#            the power key devices), no preventScreenSaver.
+#  classic   The default up to v0.3.2: pause the window manager and cvm,
+#            block powerd's screensaver, read the power key and the cover,
+#            and suspend the Kindle itself.
+# koreader depends on powerd's events, so without lipc-wait-event the
+# default is classic.
+case "${CPK_KINDLE_MODE:-}" in
+    koreader|classic) KINDLE_MODE="$CPK_KINDLE_MODE"; MODE_WHY="set in crosspoint.conf" ;;
+    *)
+        if command -v lipc-wait-event >/dev/null 2>&1; then
+            KINDLE_MODE=koreader; MODE_WHY="default"
+        else
+            KINDLE_MODE=classic; MODE_WHY="no lipc-wait-event"
+        fi
+        ;;
+esac
+echo "mode: $KINDLE_MODE ($MODE_WHY)"
+if [ "$KINDLE_MODE" = "koreader" ]; then
+    export CPK_POWERD_SLEEP=1
+    [ -z "$CPK_PAUSE_KINDLE_UI" ] && CPK_PAUSE_KINDLE_UI=wm
 fi
 # CPK_PAUSE_KINDLE_UI=0 (crosspoint.conf) leaves the window manager and the
 # framework running. On the Kindle 8th gen the power button reaches powerd
@@ -197,7 +248,10 @@ else
         echo "no cvm (newer firmware); the paused window manager keeps the UI off the screen"
     fi
 fi
-lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
+
+# Classic mode keeps powerd's screensaver off while CrossPoint runs (it
+# sleeps the Kindle itself); in koreader mode powerd keeps it.
+[ "$KINDLE_MODE" = "classic" ] && lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
 
 # Wi-Fi draws power even when idle. Turn the radio off while CrossPoint runs;
 # CrossPoint turns it on for its network screens (file transfer) and the
@@ -230,32 +284,105 @@ if command -v lipc-get-prop >/dev/null 2>&1; then
         ''|*[!0-9]*|0) export CPK_KINDLE_NO_LIGHT=1; echo "no front light (powerd has no flMaxIntensity)" ;;
     esac
 fi
-"$BIN" &
+# Start-up output goes to RAM (/tmp) until the first frame; CrossPoint then
+# moves it to $LOG (KindleStartLog.cpp). See issue #10.
+START_LOG=/tmp/crosspoint-start.log
+WATCHDOG_REPORT=/tmp/crosspoint-watchdog.txt
+EXIT_REPORT=/tmp/crosspoint-exit-watchdog.txt
+EXIT_FIFO=/tmp/crosspoint-exit.fifo
+rm -f "$START_LOG" "$START_LOG.kept" "$WATCHDOG_REPORT" "$EXIT_REPORT" "$EXIT_FIFO"
+export CPK_LOG_FILE="$LOG" CPK_START_LOG="$START_LOG"
+mkfifo "$EXIT_FIFO" 2>/dev/null && export CPK_EXIT_FIFO="$EXIT_FIFO"
+"$BIN" >"$START_LOG" 2>&1 &
 APP_PID=$!
 echo "started CrossPoint ($APP_PID)"
 
 # Start-up watchdog: if CrossPoint has not shown its first frame within
 # CPK_START_TIMEOUT seconds (default 45), give up and give the Kindle UI
 # back, so a start-up that hangs never leaves a frozen screen (issue #10:
-# Paperwhite 4, stuck during input setup). It signals this script, not only
-# CrossPoint: a process stuck in the kernel may not die, and the cleanup must
-# run anyway. 0 turns it off.
+# Paperwhite 4). It touches only /tmp and /proc until the UI is back: on the
+# PW4 writes to /mnt/us seemed to hang, and v0.3.2's watchdog, which read and
+# wrote the log there, hung with them. It records where CrossPoint's threads
+# wait (kernel stacks; folder names only, no file names) in $WATCHDOG_REPORT
+# and the kernel log (dmesg), stops CrossPoint, then signals this script: a
+# process stuck in the kernel may not die, and the cleanup must run anyway.
+# Start-up is over once CrossPoint has shown its first frame and moved the
+# start-up log to $LOG (or renamed it to .kept when $LOG cannot be opened):
+# the file is then gone. The line alone is not enough, because the move
+# itself writes to /mnt/us and could hang. 0 turns it off.
 START_TIMEOUT="${CPK_START_TIMEOUT:-45}"
 case "$START_TIMEOUT" in ''|*[!0-9]*) START_TIMEOUT=45 ;; esac
 LAUNCHER_PID=$$
+watchdog_report() {
+    if [ -n "${1:-}" ]; then
+        echo "== $1; CrossPoint threads:"
+    elif grep -q '^\[kindle\] first frame shown' "$START_LOG" 2>/dev/null; then
+        echo "== watchdog: first frame shown, but the log did not move to $LOG within $START_TIMEOUT s; CrossPoint threads:"
+    else
+        echo "== watchdog: no first frame after $START_TIMEOUT s; CrossPoint threads:"
+    fi
+    for t in /proc/"$APP_PID"/task/*; do
+        [ -d "$t" ] || continue
+        echo "-- thread ${t##*/} $(cat "$t/comm" 2>/dev/null): $(grep '^State' "$t/status" 2>/dev/null | tr -s '\t' ' ') wchan=$(cat "$t/wchan" 2>/dev/null)"
+        cat "$t/stack" 2>/dev/null
+    done
+    echo "-- open files (folders only):"
+    for f in /proc/"$APP_PID"/fd/*; do
+        p="$(readlink "$f" 2>/dev/null)"
+        case "$p" in /*/*) echo "  ${f##*/} -> ${p%/*}/" ;; *) echo "  ${f##*/} -> $p" ;; esac
+    done
+    echo "-- mounts of /mnt/us and /tmp:"
+    grep -E ' /mnt/(us|base-us) | /tmp ' /proc/mounts 2>/dev/null
+}
 if [ "$START_TIMEOUT" -gt 0 ]; then
     (
         n=0
         while [ "$n" -lt "$START_TIMEOUT" ]; do
             sleep 1
             kill -0 "$APP_PID" 2>/dev/null || exit 0
-            grep -q '^\[kindle\] first frame shown' "$LOG" 2>/dev/null && exit 0
+            [ -e "$START_LOG" ] || exit 0
             n=$((n + 1))
         done
-        echo "CrossPoint showed nothing after $START_TIMEOUT s: stopping it and restoring the Kindle UI"
+        watchdog_report >"$WATCHDOG_REPORT" 2>&1
+        if [ -w /dev/kmsg ]; then
+            while IFS= read -r line; do
+                echo "crosspoint: $line" >/dev/kmsg
+            done <"$WATCHDOG_REPORT"
+        fi
         kill -KILL "$APP_PID" 2>/dev/null
         kill -TERM "$LAUNCHER_PID" 2>/dev/null
     ) &
+fi
+
+# Exit watchdog (issue #10): one PW4 exit stopped between "exit requested"
+# and "bye", where CrossPoint releases the touchscreen, so the launcher never
+# got to its cleanup and the Kindle UI stayed paused. When the user picks
+# Exit, CrossPoint writes to $EXIT_FIFO; this reader blocks on it (no
+# wake-ups while reading a book). If CrossPoint is still running
+# CPK_EXIT_TIMEOUT seconds (default 15) later, it records the threads like
+# the start-up watchdog, stops CrossPoint and signals this script. 0 = off.
+EXIT_TIMEOUT="${CPK_EXIT_TIMEOUT:-15}"
+case "$EXIT_TIMEOUT" in ''|*[!0-9]*) EXIT_TIMEOUT=15 ;; esac
+EXITWD_PID=""
+if [ -n "${CPK_EXIT_FIFO:-}" ] && [ "$EXIT_TIMEOUT" -gt 0 ]; then
+    (
+        read -r _ <"$EXIT_FIFO" || exit 0
+        n=0
+        while [ "$n" -lt "$EXIT_TIMEOUT" ]; do
+            sleep 1
+            kill -0 "$APP_PID" 2>/dev/null || exit 0
+            n=$((n + 1))
+        done
+        watchdog_report "exit watchdog: CrossPoint still running $EXIT_TIMEOUT s after Exit" >"$EXIT_REPORT" 2>&1
+        if [ -w /dev/kmsg ]; then
+            while IFS= read -r line; do
+                echo "crosspoint: $line" >/dev/kmsg
+            done <"$EXIT_REPORT"
+        fi
+        kill -KILL "$APP_PID" 2>/dev/null
+        kill -TERM "$LAUNCHER_PID" 2>/dev/null
+    ) &
+    EXITWD_PID=$!
 fi
 
 # Log every powerd event (sleep, wake, suspend; to diagnose models whose
@@ -308,6 +435,7 @@ fi
 wait "$APP_PID"
 STATUS=$?
 APP_PID=""
+append_start_log  # before the exit message, so the log reads in order
 case "$STATUS" in
     0) echo "CrossPoint exited normally" ;;
     3) echo "CrossPoint could not open the screen (start it from the Kindle home screen in portrait)" ;;

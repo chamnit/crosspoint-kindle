@@ -8,6 +8,8 @@
 #include <sys/select.h>
 #include <unistd.h>
 
+#include <atomic>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -39,7 +41,13 @@ bool debugTouch() {
 }
 
 int fd = -1;
-int keyFd = -1;  // power button (not grabbed: powerd shares it)
+// Power button devices (not grabbed: powerd shares them). Kindle: every
+// device that reports KEY_POWER. The Paperwhite 4 has two (snvs-powerkey and
+// bd71827-power) and its button arrives on the second, so listening to the
+// first only missed every press (issue #10).
+std::vector<int> keyFds;
+std::vector<std::string> keyNames;
+bool powerDown = false;  // one press seen on several devices counts once
 input_absinfo absX{}, absY{};
 bool multiTouch = false;
 Orientation orient;
@@ -312,6 +320,7 @@ void grabPens() {
 }
 
 void releasePens() {
+  if (!penFds.empty()) std::fprintf(stderr, "[kindle] releasing the pen\n");
   for (int f : penFds) {
     ioctl(f, EVIOCGRAB, 0);
     close(f);
@@ -319,7 +328,7 @@ void releasePens() {
   penFds.clear();
 }
 
-int openPowerKeyDevice() {
+void openPowerKeyDevices() {
   const char* forced = std::getenv("CPK_POWER_DEVICE");
   for (int i = 0; i < 16; ++i) {
     const std::string path = forced && *forced ? std::string(forced)
@@ -332,48 +341,54 @@ int openPowerKeyDevice() {
         char name[128] = "?";
         ioctl(f, EVIOCGNAME(sizeof(name)), name);
         std::fprintf(stderr, "[kindle] power key: %s (%s)\n", path.c_str(), name);
-        return f;
+        keyFds.push_back(f);
+        keyNames.push_back(path.substr(path.rfind('/') + 1));
+      } else {
+        close(f);
       }
-      close(f);
     }
     if (forced && *forced) break;
   }
-  std::fprintf(stderr, "[kindle] no power key device found\n");
-  return -1;
+  if (keyFds.empty()) std::fprintf(stderr, "[kindle] no power key device found\n");
 }
 
 void pollPowerKey(std::vector<Event>& out) {
-  if (keyFd < 0) return;
   input_event evs[16];
-  for (;;) {
-    const ssize_t n = read(keyFd, evs, sizeof(evs));
-    if (n <= 0) break;
-    for (size_t i = 0; i < static_cast<size_t>(n) / sizeof(input_event); ++i) {
-      const input_event& e = evs[i];
-      if (e.type != EV_KEY || e.code != KEY_POWER) continue;
-      // Logged so a missed press shows up in crosspoint.log.
-      std::fprintf(stderr, "[kindle] power key %s\n",
-                   e.value == 1 ? "down" : e.value == 0 ? "up" : "repeat");
-      if (e.value == 1) out.push_back({Event::Type::PowerDown});
-      if (e.value == 0) out.push_back({Event::Type::PowerUp});
+  for (size_t k = 0; k < keyFds.size(); ++k) {
+    for (;;) {
+      const ssize_t n = read(keyFds[k], evs, sizeof(evs));
+      if (n <= 0) break;
+      for (size_t i = 0; i < static_cast<size_t>(n) / sizeof(input_event); ++i) {
+        const input_event& e = evs[i];
+        if (e.type != EV_KEY || e.code != KEY_POWER) continue;
+        // Logged (with the device) so a missed press shows up in crosspoint.log.
+        std::fprintf(stderr, "[kindle] power key %s (%s)\n",
+                     e.value == 1 ? "down" : e.value == 0 ? "up" : "repeat", keyNames[k].c_str());
+        // The same press can arrive on two devices: pass it on once.
+        if (e.value == 1 && !powerDown) {
+          powerDown = true;
+          out.push_back({Event::Type::PowerDown});
+        } else if (e.value == 0 && powerDown) {
+          powerDown = false;
+          out.push_back({Event::Type::PowerUp});
+        }
+      }
     }
   }
 }
 
 }  // namespace
 
-bool hasPowerKey() { return keyFd >= 0; }
+bool hasPowerKey() { return !keyFds.empty(); }
 
 bool waitForPowerPress(int timeoutMs) {
-  if (keyFd < 0) {
+  if (keyFds.empty()) {
     usleep(static_cast<useconds_t>(timeoutMs) * 1000);
     return false;
   }
-  fd_set set;
-  FD_ZERO(&set);
-  FD_SET(keyFd, &set);
-  timeval tv{timeoutMs / 1000, (timeoutMs % 1000) * 1000};
-  if (select(keyFd + 1, &set, nullptr, nullptr, &tv) <= 0) return false;
+  std::vector<pollfd> pfds;
+  for (int f : keyFds) pfds.push_back({f, POLLIN, 0});
+  if (::poll(pfds.data(), pfds.size(), timeoutMs) <= 0) return false;
   std::vector<Event> evs;
   pollPowerKey(evs);
   // Drop touches that arrived while asleep.
@@ -387,11 +402,15 @@ bool waitForPowerPress(int timeoutMs) {
   return false;
 }
 
-void waitForInput(int timeoutMs) {
-  pollfd fds[2];
+void waitForInput(int timeoutMs) { waitForInputOr(-1, timeoutMs); }
+
+void waitForInputOr(int extraFd, int timeoutMs) {
+  pollfd fds[16];
   int n = 0;
   if (fd >= 0) fds[n++] = {fd, POLLIN, 0};
-  if (keyFd >= 0) fds[n++] = {keyFd, POLLIN, 0};
+  for (int f : keyFds)
+    if (n < 15) fds[n++] = {f, POLLIN, 0};
+  if (extraFd >= 0) fds[n++] = {extraFd, POLLIN, 0};
   if (n == 0) {
     usleep(static_cast<useconds_t>(timeoutMs) * 1000);
     return;
@@ -403,7 +422,14 @@ bool begin(Orientation defaults) {
   orient.swapAxes = envFlag("CPK_TOUCH_SWAP_XY", defaults.swapAxes);
   orient.mirrorX = envFlag("CPK_TOUCH_MIRROR_X", defaults.mirrorX);
   orient.mirrorY = envFlag("CPK_TOUCH_MIRROR_Y", defaults.mirrorY);
-  keyFd = openPowerKeyDevice();
+  // Kindle: in the KOReader-style mode (CPK_POWERD_SLEEP=1, set by the
+  // launcher) powerd owns the power button: leave its devices alone, as
+  // KOReader does. With no power key, powerdOwnsSleep() (HalGPIO.cpp) is
+  // true and CrossPoint sleeps through powerd's screensaver events.
+  if (const char* p = std::getenv("CPK_POWERD_SLEEP"); p && std::strcmp(p, "1") == 0)
+    std::fprintf(stderr, "[kindle] power key left to powerd (CPK_POWERD_SLEEP=1)\n");
+  else
+    openPowerKeyDevices();
   // Kindle: no grab test on the power key any more. It only fed a log line,
   // and on the Paperwhite 4 (5.18.1, stock UI) start-up stopped right after
   // the power key was found (issue #10): never touch powerd's device.
@@ -412,12 +438,29 @@ bool begin(Orientation defaults) {
     std::fprintf(stderr, "[kindle] no touchscreen found\n");
     return false;
   }
-  // Keep touches away from the paused Kindle UI; it would replay them later.
-  if (ioctl(fd, EVIOCGRAB, 1) < 0) std::perror("[kindle] EVIOCGRAB");
-  grabPens();
+  // Kindle: the touchscreen and pens are held from the first frame on
+  // (takeExclusive), not here: if start-up hangs where even SIGKILL cannot
+  // end it (issue #10), a grab taken now would outlive the launcher's
+  // cleanup and leave the restored Kindle UI without touch.
   std::fprintf(stderr, "[kindle] touch transform: swap=%d mirrorX=%d mirrorY=%d\n",
                orient.swapAxes, orient.mirrorX, orient.mirrorY);
   return true;
+}
+
+// True once the touchscreen grab succeeded; end() releases only then.
+std::atomic<bool> touchGrabbed{false};
+
+void takeExclusive() {
+  static std::atomic<bool> taken{false};
+  if (fd < 0 || taken.exchange(true)) return;
+  grabPens();
+  // Keep touches away from the paused Kindle UI; it would replay them later.
+  if (ioctl(fd, EVIOCGRAB, 1) < 0) {
+    std::perror("[kindle] EVIOCGRAB");
+    return;
+  }
+  touchGrabbed.store(true);
+  std::fprintf(stderr, "[kindle] touchscreen held\n");
 }
 
 void poll(std::vector<Event>& out) {
@@ -447,12 +490,16 @@ void poll(std::vector<Event>& out) {
 
 void end() {
   releasePens();
-  if (keyFd >= 0) {
-    close(keyFd);
-    keyFd = -1;
-  }
+  for (int f : keyFds) close(f);
+  keyFds.clear();
+  keyNames.clear();
   if (fd >= 0) {
-    ioctl(fd, EVIOCGRAB, 0);
+    // Logged: on the PW4 under the stock UI a release of a grab looked like
+    // where two stalls happened (issue #10).
+    if (touchGrabbed.exchange(false)) {
+      std::fprintf(stderr, "[kindle] releasing the touchscreen\n");
+      ioctl(fd, EVIOCGRAB, 0);
+    }
     close(fd);
     fd = -1;
   }

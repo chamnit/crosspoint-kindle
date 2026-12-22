@@ -1,5 +1,42 @@
 # Changelog
 
+## v0.3.3 (2026-12-22)
+
+Fixes the freezes on the Paperwhite 4, shares the Kindle the way KOReader
+does, and moves to CrossPoint 2.1.0 (final).
+
+- Freezes on the Paperwhite 4 (issue #10), at start, at exit and after
+  sleep: cause found and fixed. The USB drive (`/mnt/us`) goes through FUSE,
+  and Linux before 4.4 has a bug there (CVE-2015-8785): a write whose first
+  part is empty can loop in the kernel for good, where nothing can stop it.
+  CrossPoint's C library made such writes for almost every log line. It no
+  longer does, for any file. The Paperwhite 3's older kernel has the same
+  bug, so rare freezes there may have been this too. Not yet confirmed on a
+  Paperwhite 4: reports are welcome.
+- CrossPoint now shares the Kindle the way KOReader does, on every model:
+  the Kindle itself handles the power button, the cover and sleep, and
+  CrossPoint shows its own sleep screen. Until now only the Kindle 8th gen
+  ran like this. Tested on the Paperwhite 3 and the Scribe; it also makes
+  the Paperwhite 4's power button work. If sleep or waking misbehaves,
+  `CPK_KINDLE_MODE=classic` in `crosspoint.conf` brings the old way back.
+- If CrossPoint ever hangs at start (45 s) or at exit (15 s), the launcher
+  stops it, gives the Kindle UI back and records where it was stuck
+  (`CPK_START_TIMEOUT`, `CPK_EXIT_TIMEOUT`).
+- CrossPoint Reader release 2.1.0 (was 2.1.0rc): 70 upstream commits, mostly
+  fixes: EPUB caching, KOReader progress, dictionary lookups, smoother
+  scaled text, punctuation wrapping, up to four queued page turns, a Go to %
+  keypad, images dithered to the grays the panel shows.
+- Much less CPU, and so battery, with the Wi-Fi transfer or Calibre page
+  open: about 3% under test, where a Kindle 7th gen used 50-65%. Page loads,
+  uploads and Calibre discovery are as fast as before
+  (`CPK_SERVER_WAIT_MS`).
+- Home: a tap at the left edge no longer counts as Back there, so tapping
+  Library near its icon opens the Library, not the current book.
+- Classic mode reads every power-key device (some Kindles have two).
+- For developers: CI now also tests the launcher (`tests/launcher_test.sh`)
+  and the file writes (`tests/kindle_stdio_test.c`); the probe lists process
+  groups.
+
 ## v0.3.2 (2026-12-16)
 
 Kindle (8th gen): the power button now works, with CrossPoint's own sleep
