@@ -56,6 +56,22 @@ Slot slots[kMaxSlots];
 int currentSlot = 0;
 bool stPressed = false;  // single-touch BTN_TOUCH state
 
+// Kindle: older multitouch protocol without slots ("type A", e.g. the
+// cyttsp5 panel of the Basic 10th gen): every frame lists all contacts, each
+// ended by SYN_MT_REPORT. Recognized by the first SYN_MT_REPORT, which slot
+// drivers never send. Contacts are copied to the slots at SYN_REPORT.
+struct Contact {
+  bool hasPos = false;
+  int id = -1;
+  int x = 0, y = 0;
+  int tool = 0;
+};
+bool typeA = false;
+Contact pending;               // the contact being received
+Contact frame[kMaxSlots];      // contacts completed in this frame
+int frameCount = 0;
+bool frameReported = false;    // SYN_MT_REPORT seen in this frame
+
 // Gesture state, evaluated on each SYN_REPORT.
 int prevCount = 0;
 int primarySlot = -1;
@@ -170,7 +186,46 @@ void onFrame(std::vector<Event>& out) {
   prevCount = count;
 }
 
+// Type A: make the slots match the contacts listed in this frame.
+void applyTypeAFrame() {
+  // A frame without any SYN_MT_REPORT carries only keys, not a lift: the
+  // cyttsp5 sends BTN_TOOL_DOUBLETAP that way with both fingers still down.
+  if (frameReported) {
+    // Finger ids may be renumbered when a finger joins or lifts: measure
+    // movement from here on, or the other finger's position looks like a move.
+    if (frameCount != activeCount())
+      for (Slot& s : slots) s.startU = -1;
+    bool seen[kMaxSlots] = {};
+    for (int i = 0; i < frameCount; ++i) {
+      const Contact& c = frame[i];
+      const int n = c.id >= 0 && c.id < kMaxSlots ? c.id : i;
+      Slot& s = slots[n];
+      if (!s.active) s.startU = -1;  // filled by onFrame()
+      s.active = true;
+      s.x = c.x;
+      s.y = c.y;
+      s.tool = c.tool;
+      seen[n] = true;
+    }
+    for (int i = 0; i < kMaxSlots; ++i)
+      if (!seen[i]) slots[i].active = false;
+  }
+  pending = Contact{};
+  frameCount = 0;
+  frameReported = false;
+}
+
 void handle(const input_event& ev, std::vector<Event>& out) {
+  if (ev.type == EV_ABS) {
+    switch (ev.code) {
+      case ABS_MT_TRACKING_ID: pending.id = ev.value; break;
+      case ABS_MT_POSITION_X: pending.x = ev.value; pending.hasPos = true; break;
+      case ABS_MT_POSITION_Y: pending.y = ev.value; pending.hasPos = true; break;
+      case ABS_MT_TOOL_TYPE: pending.tool = ev.value; break;
+      default: break;
+    }
+    if (typeA) return;  // the slots are filled at SYN_REPORT
+  }
   if (ev.type == EV_ABS) {
     switch (ev.code) {
       case ABS_MT_SLOT:
@@ -212,10 +267,23 @@ void handle(const input_event& ev, std::vector<Event>& out) {
       for (Slot& s : slots) s.active = false;
     }
   } else if (ev.type == EV_SYN) {
-    if (ev.code == SYN_REPORT) {
+    if (ev.code == SYN_MT_REPORT) {
+      if (!typeA) {
+        typeA = true;
+        std::fprintf(stderr, "[kindle] touch: contacts without slots (SYN_MT_REPORT)\n");
+      }
+      frameReported = true;
+      if (pending.hasPos && frameCount < kMaxSlots) frame[frameCount++] = pending;
+      pending = Contact{};
+    } else if (ev.code == SYN_REPORT) {
+      if (typeA) applyTypeAFrame();
+      pending = Contact{};
       onFrame(out);
     } else if (ev.code == SYN_DROPPED) {
       for (Slot& s : slots) s.active = false;
+      pending = Contact{};
+      frameCount = 0;
+      frameReported = false;
       if (prevCount > 0) out.push_back({Event::Type::Cancel});
       prevCount = 0;
       primarySlot = -1;
