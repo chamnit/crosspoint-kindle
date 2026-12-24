@@ -155,6 +155,9 @@ build, unit tests, launcher tests, 20 s qemu start-up runs at PW3, PW2 and Scrib
   not in the reader or keyboards). Two-finger tap = Home (`KindleInput.cpp`);
   longer two-finger holds do nothing. The only exit is Home > "Exit
   CrossPoint..." (patched `HomeActivity.cpp`, with confirmation).
+- `KindleInput.cpp` reads both multitouch protocols: slots (`ABS_MT_SLOT`),
+  and type A without slots (Kindle 10th gen), recognized by the first
+  `SYN_MT_REPORT` and copied into the slots at `SYN_REPORT`.
 - Page taps always work (`gestureAllowsTap` patched): the firmware default
   for both page-turn gestures is SWIPE_ONLY, and a reset settings file once
   left tap page turns off. Swipes follow the setting.

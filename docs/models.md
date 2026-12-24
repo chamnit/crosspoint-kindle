@@ -270,6 +270,19 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
 - Fix: `src/KindleStdioWrite.c`. Not confirmed on a PW4: the reporter has
   stopped testing the stock UI.
 
+## Kindle (10th gen, 2019, "Basic 3", Jaeger): first report (issues #14, #16)
+
+- Firmware 5.18.1, Library scriptlet (no KUAL), i.MX6 SoloLite, platform
+  Rex, kernel 4.1.15-lab126 (the PW4's), FBInk device_id 939 (0x3AB).
+- v0.3.3: start, reading (tap and swipe), light, sleep and wake with the
+  power button work. Images, Wi-Fi transfer and exit not reported.
+- Touch: `cyttsp5_mt` on event2, multitouch without slots (type A): every
+  frame lists all contacts, each ended by `SYN_MT_REPORT`; no `ABS_MT_SLOT`;
+  the last lift only through `BTN_TOUCH` 0. Two-finger tap never fired, as
+  both fingers overwrote slot 0. Fixed in v0.3.4 (PR #15 by the reporter;
+  4 of 4 two-finger taps worked on the device, in classic mode).
+- The facts are from the issue text; the attached logs were not read.
+
 ## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
 
 - Firmware 5.12.2.2, Library scriptlet. No front light, no cover sensor.
