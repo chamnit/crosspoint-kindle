@@ -275,7 +275,10 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
 - Firmware 5.18.1, Library scriptlet (no KUAL), i.MX6 SoloLite, platform
   Rex, kernel 4.1.15-lab126 (the PW4's), FBInk device_id 939 (0x3AB).
 - v0.3.3: start, reading (tap and swipe), light, sleep and wake with the
-  power button work. Images, Wi-Fi transfer and exit not reported.
+  power button work. Left unticked in the report without a reason: taps
+  landing in menus, Back, images, Wi-Fi transfer, exit, cover. The reporter
+  was stuck in a book, so these may be untried. Under qemu at 600x800,
+  images and Wi-Fi transfer (page, 3 MB upload, rename) work.
 - Touch: `cyttsp5_mt` on event2, multitouch without slots (type A): every
   frame lists all contacts, each ended by `SYN_MT_REPORT`; no `ABS_MT_SLOT`;
   the last lift only through `BTN_TOUCH` 0. Two-finger tap never fired, as
