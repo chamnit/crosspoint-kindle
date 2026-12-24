@@ -293,6 +293,9 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   `backlight/bl` 0..2399, flMaxIntensity 24; no hall sensor listed; no
   freezer cgroup. No slot or tracking-id axis is listed for the touchscreen,
   though it sends tracking ids (raw capture in #16).
+- v0.3.4: asked to try a book with pictures, Wi-Fi transfer and exit, the
+  reporter ran "a quick check" and "everything else seems to work fine"
+  (#14, 2026-12-24; no new log). The cover was not mentioned.
 
 ## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
 
