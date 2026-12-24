@@ -42,6 +42,19 @@ static void reset() {
   prevCount = 0;
   primarySlot = -1;
   multi = false;
+  stPressed = false;
+  typeA = false;
+  pending = Contact{};
+  frameCount = 0;
+  frameReported = false;
+}
+
+// One contact of a panel without slots (type A).
+static void contact(int id, int x, int y) {
+  ev(EV_ABS, ABS_MT_TRACKING_ID, id);
+  ev(EV_ABS, ABS_MT_POSITION_X, x);
+  ev(EV_ABS, ABS_MT_POSITION_Y, y);
+  ev(EV_SYN, SYN_MT_REPORT, 0);
 }
 
 int main() {
@@ -89,6 +102,58 @@ int main() {
   up(0); up(1); syn();
   assert(out.empty());
   std::puts("two-finger hold ok");
+
+  // 4b. Panel without slots, frames as captured on a Basic 10th gen
+  // (cyttsp5). One finger: an ordinary tap.
+  reset();
+  absX.maximum = 599;
+  absY.maximum = 799;
+  ev(EV_KEY, BTN_TOUCH, 1); contact(0, 323, 395); syn();
+  contact(0, 323, 394); syn();
+  ev(EV_KEY, BTN_TOUCH, 0); syn();
+  assert(out.size() == 3 && out[0].type == T::Down && out[1].type == T::Move && out[2].type == T::Up);
+  assert(std::fabs(out[2].u - 323.0f / 599) < 0.001f && std::fabs(out[2].v - 394.0f / 799) < 0.001f);
+  std::puts("no slots: tap ok");
+
+  // 4c. Two fingers in the same frame, then a frame with only a key change
+  // (not a lift): one HomeTap, after the lift.
+  out.clear();
+  ev(EV_KEY, BTN_TOUCH, 1); contact(0, 233, 409); contact(1, 396, 397); syn();
+  ev(EV_KEY, BTN_TOOL_DOUBLETAP, 1); syn();
+  contact(0, 232, 409); contact(1, 391, 391); syn();
+  assert(out.empty());
+  ev(EV_KEY, BTN_TOOL_DOUBLETAP, 0); ev(EV_KEY, BTN_TOUCH, 0); syn();
+  assert(out.size() == 1 && out[0].type == T::HomeTap);
+  std::puts("no slots: two-finger tap ok");
+
+  // 4d. Fingers that land and lift one after the other: still a HomeTap,
+  // whichever finger stays down last, also if it is renumbered to id 0.
+  for (int last = 0; last < 3; ++last) {
+    reset();
+    ev(EV_KEY, BTN_TOUCH, 1); contact(0, 217, 432); syn();
+    contact(0, 217, 432); contact(1, 361, 376); syn();
+    if (last == 0) contact(0, 219, 439); else contact(last == 1 ? 1 : 0, 361, 378);
+    syn();
+    ev(EV_KEY, BTN_TOUCH, 0); syn();
+    assert(out.size() == 3 && out[0].type == T::Down && out[1].type == T::Cancel &&
+           out[2].type == T::HomeTap);
+  }
+  std::puts("no slots: staggered two-finger tap ok");
+
+  // 4e. Two fingers that slide are not a tap.
+  reset();
+  ev(EV_KEY, BTN_TOUCH, 1); contact(0, 217, 432); contact(1, 361, 376); syn();
+  contact(0, 217, 532); contact(1, 361, 476); syn();
+  ev(EV_KEY, BTN_TOUCH, 0); syn();
+  assert(out.empty());
+  std::puts("no slots: two-finger slide ok");
+
+  // 4f. An empty SYN_MT_REPORT means no contacts: a lift without BTN_TOUCH.
+  reset();
+  contact(0, 323, 395); syn();
+  ev(EV_SYN, SYN_MT_REPORT, 0); syn();
+  assert(out.size() == 2 && out[0].type == T::Down && out[1].type == T::Up);
+  std::puts("no slots: empty report lift ok");
 
   // 5. Mirror/swap transforms.
   reset();
