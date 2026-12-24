@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.3.4 (2026-12-24)
+
+Two-finger tap for the Kindle 10th gen (2019).
+
+- The two-finger tap (Home) now works on touch panels that report fingers
+  without numbering them, such as the one in the Kindle 10th gen (issues #14
+  and #16). CrossPoint saw two fingers as one there. Found and fixed by
+  ta-samuelece (PR #15), who tested it on that Kindle. Other Kindles behave
+  as before.
+- New in the test table: Kindle (10th gen, 2019).
+
 ## v0.3.3 (2026-12-22)
 
 Fixes the freezes on the Paperwhite 4, shares the Kindle the way KOReader

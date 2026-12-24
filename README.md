@@ -18,7 +18,7 @@ mouse and keyboard with the Kindle's e-ink screen, touchscreen, power button
 and cover sensor. Then it cross-compiles everything into one static ARM
 binary, the same for every supported Kindle.
 
-**Current version: v0.3.3.** See also [Known limitations](#known-limitations).
+**Current version: v0.3.4.** See also [Known limitations](#known-limitations).
 
 ## Test status
 
@@ -32,6 +32,7 @@ Kept up to date from test reports.
 | Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. The light went off while CrossPoint ran (fixed in v0.3.0). Sleep, cover and Wi-Fi not yet reported |
 | Kindle (7th gen, 2014) | ✅ Works | Firmware 5.12.2.2, Library scriptlet. Reading, touch, images, power button sleep, Wi-Fi transfer (rename too) and exit work on v0.3.2. No front light (no light controls since v0.3.2) and no cover sensor |
 | Paperwhite 4 (10th gen, 2018) | ⚠️ Needs a test | Firmware 5.18.1, KUAL. Up to v0.3.2 it froze at start. Reading and sleeping with the power button work since. The cause of the freezes is found and fixed in v0.3.3, but not yet confirmed on this model |
+| Kindle (10th gen, 2019) | ⚠️ Mostly works | Firmware 5.18.1, Library scriptlet. Starts, reads, and sleeps and wakes with the power button; the light works. Two-finger tap for Home since v0.3.4. Images, Wi-Fi transfer and exit not yet confirmed |
 | Any other Kindle with firmware 5.x | ❔ Untested | Worth a try: screen size, touch and paths are detected at startup, and CrossPoint shares the Kindle the way KOReader does |
 
 Facts per model are in [docs/models.md](docs/models.md).
@@ -174,7 +175,7 @@ Hold the Kindle upright (portrait). Strips are 1/12 of the screen height.
 | Pull down from the top edge | Light |
 | Swipe up from the bottom edge | Reader menu |
 | Long press | Select text (copy, dictionary), as in stock CrossPoint |
-| Two-finger tap | Home |
+| Two-finger tap | Home (in a book also: tap the bottom centre, …, swipe up, Go Home) |
 | Power button, or close the cover | Sleep. Press again, or open the cover, to wake |
 | Home → Exit CrossPoint… | Leave CrossPoint (asks first) |
 
