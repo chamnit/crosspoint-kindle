@@ -277,14 +277,22 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
 - v0.3.3: start, reading (tap and swipe), light, sleep and wake with the
   power button work. Left unticked in the report without a reason: taps
   landing in menus, Back, images, Wi-Fi transfer, exit, cover. The reporter
-  was stuck in a book, so these may be untried. Under qemu at 600x800,
-  images and Wi-Fi transfer (page, 3 MB upload, rename) work.
+  was stuck in a book. The log (one koreader-mode run, 10:37:59, just over
+  2 minutes) shows no failure: Wi-Fi transfer and exit were never opened,
+  and the only image was a 30x1 line, which decoded (its "Cache band too
+  small" errors only mean it is not cached). Two sleep/wake cycles of about
+  2 s each worked. Under qemu at 600x800, images, Wi-Fi transfer (page, 3 MB
+  upload, rename) and the reader menu's Go Home (second page of "...") work.
 - Touch: `cyttsp5_mt` on event2, multitouch without slots (type A): every
   frame lists all contacts, each ended by `SYN_MT_REPORT`; no `ABS_MT_SLOT`;
   the last lift only through `BTN_TOUCH` 0. Two-finger tap never fired, as
   both fingers overwrote slot 0. Fixed in v0.3.4 (PR #15 by the reporter;
   4 of 4 two-finger taps worked on the device, in classic mode).
-- The facts are from the issue text; the attached logs were not read.
+- Probe: panel 600x800, 167 dpi, stride 608, 8 bpp, rota 3; two power-key
+  devices like the PW4 (`snvs-powerkey`, `bd71827-power`); light
+  `backlight/bl` 0..2399, flMaxIntensity 24; no hall sensor listed; no
+  freezer cgroup. No slot or tracking-id axis is listed for the touchscreen,
+  though it sends tracking ids (raw capture in #16).
 
 ## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
 

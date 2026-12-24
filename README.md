@@ -175,7 +175,7 @@ Hold the Kindle upright (portrait). Strips are 1/12 of the screen height.
 | Pull down from the top edge | Light |
 | Swipe up from the bottom edge | Reader menu |
 | Long press | Select text (copy, dictionary), as in stock CrossPoint |
-| Two-finger tap | Home |
+| Two-finger tap | Home (in a book also: tap the bottom centre, …, swipe up, Go Home) |
 | Power button, or close the cover | Sleep. Press again, or open the cover, to wake |
 | Home → Exit CrossPoint… | Leave CrossPoint (asks first) |
 
